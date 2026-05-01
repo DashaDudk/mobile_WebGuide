@@ -1,0 +1,342 @@
+{
+  "sections": [
+    {
+      "sectionTitle_uk": "Що таке тег",
+      "sectionTitle_en": "What Is a Tag",
+      "blocks": [
+        {
+          "type": "text",
+          "content_uk": "Тег — це команда в HTML, яка говорить браузеру, що саме потрібно показати на сторінці.\n\nТеги записуються в кутових дужках.",
+          "content_en": "A tag is a command in HTML that tells the browser what should be shown on the page.\n\nTags are written inside angle brackets."
+        },
+        {
+          "type": "code",
+          "content_uk": "<p>\n<h1>\n<button>",
+          "content_en": "<p>\n<h1>\n<button>"
+        },
+        {
+          "type": "text",
+          "content_uk": "Приклад HTML-тегу з текстом:",
+          "content_en": "Example of an HTML tag with text:"
+        },
+        {
+          "type": "code",
+          "content_uk": "<p>Привіт!</p>",
+          "content_en": "<p>Hello!</p>"
+        },
+        {
+          "type": "text",
+          "content_uk": "Браузер відобразить звичайний текст.",
+          "content_en": "The browser will display regular text."
+        }
+      ]
+    },
+    {
+      "sectionTitle_uk": "Що таке елемент",
+      "sectionTitle_en": "What Is an Element",
+      "blocks": [
+        {
+          "type": "text",
+          "content_uk": "Елемент — це тег разом із вмістом.",
+          "content_en": "An element is a tag together with its content."
+        },
+        {
+          "type": "code",
+          "content_uk": "<p>Привіт!</p>",
+          "content_en": "<p>Hello!</p>"
+        },
+        {
+          "type": "text",
+          "content_uk": "У цьому прикладі:\n\n• <p> — відкриваючий тег\n• </p> — закриваючий тег\n• вся конструкція — це елемент\n\nТобто:\n\n• тег — це команда\n• елемент — це готовий об’єкт на сторінці",
+          "content_en": "In this example:\n\n• <p> is the opening tag\n• </p> is the closing tag\n• the whole construction is an element\n\nSo:\n\n• a tag is a command\n• an element is a complete object on the page"
+        },
+        {
+          "type": "practice",
+          "task_uk": "Напиши HTML-код, який відобразить текст:\n\nЯ починаю вивчати HTML",
+          "task_en": "Write HTML code that displays the text:\n\nI am starting to learn HTML",
+          "startCode": "<html>\n  <body>\n    \n  </body>\n</html>"
+        }
+      ]
+    },
+    {
+      "sectionTitle_uk": "Парні та непарні теги",
+      "sectionTitle_en": "Paired and Unpaired Tags",
+      "blocks": [
+        {
+          "type": "heading",
+          "content_uk": "Парні теги",
+          "content_en": "Paired Tags"
+        },
+        {
+          "type": "text",
+          "content_uk": "Парні теги мають відкриваючий і закриваючий тег.",
+          "content_en": "Paired tags have an opening tag and a closing tag."
+        },
+        {
+          "type": "code",
+          "content_uk": "<p>Текст</p>\n<h1>Заголовок</h1>",
+          "content_en": "<p>Text</p>\n<h1>Heading</h1>"
+        },
+        {
+          "type": "heading",
+          "content_uk": "Непарні теги",
+          "content_en": "Unpaired Tags"
+        },
+        {
+          "type": "text",
+          "content_uk": "Непарні теги мають лише один тег. Вони не містять тексту всередині.",
+          "content_en": "Unpaired tags have only one tag. They do not contain text inside."
+        },
+        {
+          "type": "code",
+          "content_uk": "<br>\n<img>",
+          "content_en": "<br>\n<img>"
+        }
+      ]
+    },
+    {
+      "sectionTitle_uk": "Основні теги HTML",
+      "sectionTitle_en": "Basic HTML Tags",
+      "blocks": [
+        {
+          "type": "text",
+          "content_uk": "Розглянемо найважливіші теги, які використовуються найчастіше.",
+          "content_en": "Let’s look at the most important tags that are used most often."
+        },
+        {
+          "type": "heading",
+          "content_uk": "Тег <h1> — заголовок",
+          "content_en": "The <h1> Tag — Heading"
+        },
+        {
+          "type": "code",
+          "content_uk": "<h1>Мій сайт</h1>",
+          "content_en": "<h1>My Website</h1>"
+        },
+        {
+          "type": "text",
+          "content_uk": "У браузері відобразиться великий заголовок.",
+          "content_en": "The browser will display a large heading."
+        },
+        {
+          "type": "heading",
+          "content_uk": "Тег <p> — абзац",
+          "content_en": "The <p> Tag — Paragraph"
+        },
+        {
+          "type": "code",
+          "content_uk": "<p>Я вивчаю HTML.</p>",
+          "content_en": "<p>I am learning HTML.</p>"
+        },
+        {
+          "type": "text",
+          "content_uk": "У браузері відобразиться текст.",
+          "content_en": "The browser will display text."
+        },
+        {
+          "type": "practice",
+          "task_uk": "Створи заголовок “Навчання HTML” і під ним абзац “Це мій другий урок”.",
+          "task_en": "Create a heading “Learning HTML” and below it a paragraph “This is my second lesson”.",
+          "startCode": "<html>\n  <body>\n    \n  </body>\n</html>"
+        }
+      ]
+    },
+    {
+      "sectionTitle_uk": "Кнопки та посилання",
+      "sectionTitle_en": "Buttons and Links",
+      "blocks": [
+        {
+          "type": "heading",
+          "content_uk": "Тег <button> — кнопка",
+          "content_en": "The <button> Tag — Button"
+        },
+        {
+          "type": "code",
+          "content_uk": "<button>Натисни мене</button>",
+          "content_en": "<button>Click me</button>"
+        },
+        {
+          "type": "text",
+          "content_uk": "У браузері з’явиться кнопка.",
+          "content_en": "A button will appear in the browser."
+        },
+        {
+          "type": "heading",
+          "content_uk": "Тег <a> — посилання",
+          "content_en": "The <a> Tag — Link"
+        },
+        {
+          "type": "code",
+          "content_uk": "<a>Перейти на сайт</a>",
+          "content_en": "<a>Go to website</a>"
+        },
+        {
+          "type": "text",
+          "content_uk": "У браузері з’явиться текст посилання.",
+          "content_en": "Link text will appear in the browser."
+        },
+        {
+          "type": "practice",
+          "task_uk": "Додай кнопку з текстом “Продовжити”.",
+          "task_en": "Add a button with the text “Continue”.",
+          "startCode": "<html>\n  <body>\n    \n  </body>\n</html>"
+        }
+      ]
+    },
+    {
+      "sectionTitle_uk": "Зображення в HTML",
+      "sectionTitle_en": "Images in HTML",
+      "blocks": [
+        {
+          "type": "heading",
+          "content_uk": "Тег <img> — зображення",
+          "content_en": "The <img> Tag — Image"
+        },
+        {
+          "type": "code",
+          "content_uk": "<img src=\"cat.jpg\" alt=\"Кіт\">",
+          "content_en": "<img src=\"cat.jpg\" alt=\"Cat\">"
+        },
+        {
+          "type": "text",
+          "content_uk": "У браузері відобразиться зображення.\n\nТег <img> використовується для додавання картинки на сторінку.",
+          "content_en": "An image will be displayed in the browser.\n\nThe <img> tag is used to add a picture to the page."
+        },
+        {
+          "type": "practice",
+          "task_uk": "Додай на сторінку тег <img> з будь-якою назвою зображення, наприклад photo.jpg.",
+          "task_en": "Add an <img> tag to the page with any image name, for example photo.jpg.",
+          "startCode": "<html>\n  <body>\n    \n  </body>\n</html>"
+        }
+      ]
+    },
+    {
+      "sectionTitle_uk": "Списки в HTML",
+      "sectionTitle_en": "Lists in HTML",
+      "blocks": [
+        {
+          "type": "heading",
+          "content_uk": "Тег <ul> — маркований список",
+          "content_en": "The <ul> Tag — Unordered List"
+        },
+        {
+          "type": "code",
+          "content_uk": "<ul>\n  <li>HTML</li>\n  <li>CSS</li>\n  <li>JavaScript</li>\n</ul>",
+          "content_en": "<ul>\n  <li>HTML</li>\n  <li>CSS</li>\n  <li>JavaScript</li>\n</ul>"
+        },
+        {
+          "type": "text",
+          "content_uk": "У браузері відобразиться список з маркерами.",
+          "content_en": "The browser will display a list with bullet points."
+        },
+        {
+          "type": "heading",
+          "content_uk": "Тег <ol> — нумерований список",
+          "content_en": "The <ol> Tag — Ordered List"
+        },
+        {
+          "type": "code",
+          "content_uk": "<ol>\n  <li>Відкрити редактор</li>\n  <li>Створити файл</li>\n  <li>Написати код</li>\n</ol>",
+          "content_en": "<ol>\n  <li>Open the editor</li>\n  <li>Create a file</li>\n  <li>Write code</li>\n</ol>"
+        },
+        {
+          "type": "text",
+          "content_uk": "У браузері відобразиться список з номерами.",
+          "content_en": "The browser will display a numbered list."
+        },
+        {
+          "type": "heading",
+          "content_uk": "Тег <li> — елемент списку",
+          "content_en": "The <li> Tag — List Item"
+        },
+        {
+          "type": "text",
+          "content_uk": "Тег <li> використовується для пунктів списку. Він записується всередині <ul> або <ol>.",
+          "content_en": "The <li> tag is used for list items. It is written inside <ul> or <ol>."
+        },
+        {
+          "type": "code",
+          "content_uk": "<ul>\n  <li>Перший пункт</li>\n  <li>Другий пункт</li>\n</ul>",
+          "content_en": "<ul>\n  <li>First item</li>\n  <li>Second item</li>\n</ul>"
+        },
+        {
+          "type": "practice",
+          "task_uk": "Створи маркований список з трьох пунктів:\n\n• Математика\n• Інформатика\n• Англійська",
+          "task_en": "Create an unordered list with three items:\n\n• Mathematics\n• Computer Science\n• English",
+          "startCode": "<html>\n  <body>\n    \n  </body>\n</html>"
+        }
+      ]
+    },
+    {
+      "sectionTitle_uk": "Контейнер <div>",
+      "sectionTitle_en": "The <div> Container",
+      "blocks": [
+        {
+          "type": "heading",
+          "content_uk": "Тег <div> — контейнер",
+          "content_en": "The <div> Tag — Container"
+        },
+        {
+          "type": "code",
+          "content_uk": "<div>\n  <p>Текст всередині блоку</p>\n</div>",
+          "content_en": "<div>\n  <p>Text inside the block</p>\n</div>"
+        },
+        {
+          "type": "text",
+          "content_uk": "Це універсальний блок, який може містити інші елементи.",
+          "content_en": "This is a universal block that can contain other elements."
+        }
+      ]
+    },
+    {
+      "sectionTitle_uk": "Вкладені елементи",
+      "sectionTitle_en": "Nested Elements",
+      "blocks": [
+        {
+          "type": "text",
+          "content_uk": "Елементи можуть знаходитися один всередині одного.",
+          "content_en": "Elements can be placed inside one another."
+        },
+        {
+          "type": "code",
+          "content_uk": "<div>\n  <h1>Заголовок</h1>\n  <p>Текст</p>\n</div>",
+          "content_en": "<div>\n  <h1>Heading</h1>\n  <p>Text</p>\n</div>"
+        },
+        {
+          "type": "text",
+          "content_uk": "У цьому прикладі:\n\n• <div> — батьківський елемент\n• <h1> і <p> — дочірні елементи",
+          "content_en": "In this example:\n\n• <div> is the parent element\n• <h1> and <p> are child elements"
+        },
+        {
+          "type": "practice",
+          "task_uk": "Обгорни заголовок “Моя сторінка” і абзац “Я вчу HTML” у тег <div>.",
+          "task_en": "Wrap the heading “My Page” and the paragraph “I am learning HTML” inside a <div> tag.",
+          "startCode": "<html>\n  <body>\n    \n  </body>\n</html>"
+        }
+      ]
+    },
+    {
+      "sectionTitle_uk": "Важливо пам’ятати",
+      "sectionTitle_en": "Important to Remember",
+      "blocks": [
+        {
+          "type": "text",
+          "content_uk": "• HTML складається з тегів\n• елемент — це тег разом із вмістом\n• більшість тегів мають відкриваючу і закриваючу частину\n• елементи можна вкладати один в один\n• кожен тег має своє призначення",
+          "content_en": "• HTML consists of tags\n• an element is a tag together with its content\n• most tags have an opening and closing part\n• elements can be nested inside one another\n• each tag has its own purpose"
+        }
+      ]
+    },
+    {
+      "sectionTitle_uk": "Практика",
+      "sectionTitle_en": "Practice",
+      "blocks": [
+        {
+          "type": "practice",
+          "task_uk": "Створи просту сторінку, яка містить:\n\n• заголовок “Моя сторінка”\n• абзац “Я вчу HTML”\n• кнопку “Далі”\n• нумерований список з трьох пунктів:\n  1. Відкрити файл\n  2. Написати код\n  3. Зберегти результат",
+          "task_en": "Create a simple page that contains:\n\n• a heading “My Page”\n• a paragraph “I am learning HTML”\n• a button “Next”\n• an ordered list with three items:\n  1. Open the file\n  2. Write the code\n  3. Save the result",
+          "startCode": "<html>\n  <body>\n    \n  </body>\n</html>"
+        }
+      ]
+    }
+  ]
+}

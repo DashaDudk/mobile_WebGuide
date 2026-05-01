@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "894136984783",
+    "project_id": "webguide-f861c",
+    "storage_bucket": "webguide-f861c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:894136984783:android:0f83f71f3efcffad68c3ba",
+        "android_client_info": {
+          "package_name": "com.anonymous.WebGuide"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDRc4-q2cl-7PQVvIAha5oaH8V4JSPAKVM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
