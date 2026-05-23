@@ -16,15 +16,15 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import LessonQuiz from '../../../components/LessonQuiz';
-import PracticeBlock from '../../../components/PracticeBlock';
+import LessonQuiz from '../../components/LessonQuiz';
+import PracticeBlock from '../../components/PracticeBlock';
 import db, {
   createProgress,
   recordDailyActivity,
   recordQuizPassed,
   saveQuizResult,
   saveQuizWeakSections,
-} from '../../../database/db';
+} from '../../database/db';
 import {
   FireLesson,
   FireQuizQuestion,
@@ -33,9 +33,8 @@ import {
   getLessonsForTopic,
   getTopic,
   loc,
-} from '../../../data/services/firebaseService';
+} from '../../data/services/firebaseService';
 
-// Локальна UI конфігурація кольорів
 const moduleColors: Record<string, string> = {
   html: '#FF694B',
   css: '#7B78E8',
@@ -72,7 +71,6 @@ export default function TopicScreen() {
     topicId: string;
   }>();
 
-  // Expo Router іноді повертає масив — беремо перший елемент
   const id = getParam(rawParams.id);
   const moduleId = getParam(rawParams.moduleId);
   const topicId = getParam(rawParams.topicId);
@@ -115,7 +113,6 @@ export default function TopicScreen() {
     const load = async () => {
       setLoading(true);
       try {
-        // Захист від undefined параметрів
         if (!moduleId || !topicId || !id) {
           console.warn('TopicScreen: missing params', { moduleId, topicId, id });
           setLoading(false);
@@ -259,7 +256,7 @@ export default function TopicScreen() {
         <View style={styles.headerRow}>
           <TouchableOpacity style={styles.backBtn} onPress={handleBack}>
             <Image
-              source={require('../../../assets/images/arrow-back.png')}
+              source={require('../../assets/images/arrow-back.png')}
               style={styles.backIcon}
               resizeMode="contain"
             />
@@ -272,7 +269,7 @@ export default function TopicScreen() {
               activeOpacity={0.8}
             >
               <Image
-                source={require('../../../assets/images/edit.png')}
+                source={require('../../assets/images/edit.png')}
                 style={styles.notesBtnIcon}
                 resizeMode="contain"
               />
@@ -363,6 +360,8 @@ export default function TopicScreen() {
                 visible={showQuiz}
                 onClose={() => setShowQuiz(false)}
                 alreadyCompleted={quizCompleted}
+                topicId={id}
+                userId={userId ?? undefined}
                 onComplete={(correct, total, weakSections) => {
                   setQuizCompleted(true);
                   setShowQuiz(false);
@@ -431,7 +430,7 @@ export default function TopicScreen() {
               style={[styles.doneIconWrap, { backgroundColor: color + '18' }]}
             >
               <Image
-                source={require('../../../assets/images/tick.png')}
+                source={require('../../assets/images/tick.png')}
                 style={[styles.doneIcon, { tintColor: color }]}
                 resizeMode="contain"
               />
@@ -481,7 +480,7 @@ export default function TopicScreen() {
                     : t('back_to_topic')}
                 </Text>
                 <Image
-                  source={require('../../../assets/images/arrow.png')}
+                  source={require('../../assets/images/arrow.png')}
                   style={styles.doneArrow}
                   resizeMode="contain"
                 />
@@ -507,7 +506,7 @@ export default function TopicScreen() {
               <View>
                 <View style={styles.notesTitleRow}>
                   <Image
-                    source={require('../../../assets/images/note_lesson.png')}
+                    source={require('../../assets/images/note_lesson.png')}
                     style={styles.notesTitleIcon}
                     resizeMode="contain"
                   />
@@ -681,12 +680,22 @@ const styles = StyleSheet.create({
   completeBtn: { paddingVertical: 16, borderRadius: 14, alignItems: 'center' },
   completeBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   alreadyCompleted: {
-    paddingVertical: 16,
-    borderRadius: 14,
+    alignSelf: 'center',
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    borderRadius: 999,
     backgroundColor: '#E8F5E9',
+    borderWidth: 1,
+    borderColor: '#BFE8C2',
   },
-  alreadyCompletedText: { color: '#388E3C', fontSize: 15, fontWeight: '700' },
+  alreadyCompletedText: {
+    color: '#2E7D32',
+    fontSize: 14,
+    fontWeight: '700',
+  },
   doneOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',

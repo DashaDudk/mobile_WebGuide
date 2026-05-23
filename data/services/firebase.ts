@@ -1,4 +1,3 @@
-// data/services/firebase.ts
 import { initializeApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
 
@@ -13,4 +12,8 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 
-export const db = getFirestore(app);
+// firestore — використовується в login/register
+export const firestore = getFirestore(app);
+
+// db — залишаємо для зворотної сумісності (notes, stats, home та інші)
+export const db = firestore;

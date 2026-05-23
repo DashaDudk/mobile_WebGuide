@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WebGuide — Адмін панель</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<style>
+  :root {
+    --bg: #0e0f14; --surface: #161820; --surface2: #1e2029; --surface3: #252837;
+    --border: #2a2d3a; --border2: #363a4a; --text: #e8eaf0; --text2: #8b90a4; --text3: #545868;
+    --accent: #6970df; --accent2: #8b91f0; --green: #22c55e; --red: #ef4444; --yellow: #f59e0b;
+    --radius: 12px; --radius2: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Onest', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 0 28px; height: 60px; border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; z-index: 100; }
+  .topbar-logo { font-size: 18px; font-weight: 800; letter-spacing: -0.5px; display: flex; align-items: center; gap: 8px; }
+  .topbar-logo span { color: var(--accent); }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .db-status { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text2); }
+  .db-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text3); }
+  .db-dot.connected { background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+  .layout { display: flex; flex: 1; min-height: 0; }
+  .sidebar { width: 240px; flex-shrink: 0; border-right: 1px solid var(--border); background: var(--surface); padding: 20px 0; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+  .sidebar-section { padding: 6px 16px 4px; font-size: 10px; font-weight: 700; color: var(--text3); letter-spacing: 1px; text-transform: uppercase; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 16px; cursor: pointer; font-size: 14px; font-weight: 500; color: var(--text2); transition: all 0.15s; border-left: 3px solid transparent; }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: var(--surface2); color: var(--accent2); border-left-color: var(--accent); }
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+
+  .main { flex: 1; overflow-y: auto; padding: 28px; display: flex; flex-direction: column; gap: 24px; }
+  .page-header { display: flex; align-items: center; justify-content: space-between; }
+  .page-title { font-size: 22px; font-weight: 800; }
+  .page-subtitle { font-size: 13px; color: var(--text2); margin-top: 2px; }
+
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: var(--radius2); border: none; cursor: pointer; font-family: 'Onest', sans-serif; font-size: 13px; font-weight: 600; transition: all 0.15s; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border2); }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent2); }
+  .btn-danger { background: transparent; color: var(--red); border: 1px solid rgba(239,68,68,0.2); }
+  .btn-danger:hover { background: rgba(239,68,68,0.1); }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+  .btn-icon { padding: 7px; border-radius: var(--radius2); background: var(--surface2); border: 1px solid var(--border); color: var(--text2); cursor: pointer; font-size: 15px; transition: all 0.15s; }
+  .btn-icon:hover { border-color: var(--accent); color: var(--accent); }
+  /* Import button style */
+  .btn-import { background: rgba(245,158,11,0.12); color: var(--yellow); border: 1px solid rgba(245,158,11,0.3); }
+  .btn-import:hover { background: rgba(245,158,11,0.2); border-color: var(--yellow); }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+
+  .module-list { display: flex; flex-direction: column; gap: 12px; }
+  .module-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; display: flex; align-items: center; gap: 16px; cursor: pointer; transition: all 0.15s; }
+  .module-card:hover { border-color: var(--border2); }
+  .module-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+  .module-info { flex: 1; }
+  .module-name { font-size: 15px; font-weight: 700; }
+  .module-meta { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .module-actions { display: flex; gap: 8px; }
+
+  .topic-list { display: flex; flex-direction: column; gap: 8px; }
+  .topic-item { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius2); padding: 12px 16px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: all 0.15s; }
+  .topic-item:hover { border-color: var(--border2); }
+  .topic-num { width: 26px; height: 26px; border-radius: 6px; background: var(--border); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--text2); flex-shrink: 0; }
+  .topic-info { flex: 1; }
+  .topic-name { font-size: 14px; font-weight: 600; }
+  .topic-sub { font-size: 12px; color: var(--text2); margin-top: 1px; }
+
+  .lesson-list { display: flex; flex-direction: column; gap: 6px; }
+  .lesson-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius2); padding: 10px 14px; display: flex; align-items: center; gap: 10px; transition: all 0.15s; }
+  .lesson-item:hover { border-color: var(--border2); background: var(--surface2); }
+  .lesson-num { width: 22px; height: 22px; border-radius: 4px; background: var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--text3); flex-shrink: 0; }
+  .lesson-name { flex: 1; font-size: 13px; font-weight: 500; }
+
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-label { font-size: 12px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; }
+  .form-input, .form-textarea, .form-select { background: var(--surface2); border: 1px solid var(--border2); border-radius: var(--radius2); padding: 10px 12px; color: var(--text); font-family: 'Onest', sans-serif; font-size: 14px; width: 100%; outline: none; transition: border-color 0.15s; }
+  .form-input:focus, .form-textarea:focus, .form-select:focus { border-color: var(--accent); }
+  .form-textarea { resize: vertical; min-height: 80px; line-height: 1.6; }
+  .form-textarea.code { font-family: 'JetBrains Mono', monospace; font-size: 13px; min-height: 100px; background: #0a0b10; }
+  .form-select option { background: var(--surface2); }
+
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+  .tab { padding: 8px 14px; font-size: 13px; font-weight: 600; color: var(--text2); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent2); border-bottom-color: var(--accent); }
+
+  .lang-tabs { display: flex; gap: 4px; margin-bottom: 16px; }
+  .lang-tab { padding: 5px 12px; font-size: 12px; font-weight: 700; border-radius: 6px; cursor: pointer; border: 1px solid var(--border); color: var(--text2); background: transparent; transition: all 0.15s; }
+  .lang-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .section-editor { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+  .section-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .section-num { background: rgba(105,112,223,0.13); color: var(--accent2); font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; }
+
+  .content-preview { background: #111318; border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-top: 10px; }
+  .preview-label { font-size: 10px; font-weight: 700; color: var(--text3); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 10px; }
+  .preview-section-title { font-size: 15px; font-weight: 700; color: #e8eaf0; margin: 14px 0 6px; border-left: 3px solid var(--accent); padding-left: 10px; }
+  .preview-text { font-size: 13px; color: #9ca3af; line-height: 1.7; margin-bottom: 6px; white-space: pre-wrap; }
+  .preview-code { background: #0a0b10; border-radius: 8px; padding: 12px; margin-bottom: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #a6e3a1; line-height: 1.6; white-space: pre-wrap; }
+  .preview-heading { font-size: 14px; font-weight: 700; color: #f0f0f0; margin: 10px 0 4px; }
+  .preview-practice { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.2); border-radius: 8px; padding: 10px 12px; margin-top: 6px; }
+  .preview-practice-label { font-size: 10px; font-weight: 700; color: var(--red); letter-spacing: 1px; margin-bottom: 4px; }
+  .preview-practice-task { font-size: 12px; color: var(--text2); }
+
+  .block-editor { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius2); padding: 12px; margin-top: 8px; }
+  .block-type-badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .block-type-text { background: rgba(34,197,94,0.13); color: var(--green); }
+  .block-type-code { background: rgba(105,112,223,0.13); color: var(--accent2); }
+  .block-type-heading { background: rgba(245,158,11,0.13); color: var(--yellow); }
+  .block-type-practice { background: rgba(239,68,68,0.13); color: var(--red); }
+
+  .quiz-question { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+  .quiz-q-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .option-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .option-letter { width: 28px; height: 28px; border-radius: 6px; background: var(--border); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--text2); flex-shrink: 0; }
+  .option-letter.correct { background: rgba(34,197,94,0.13); color: var(--green); }
+  .radio-correct { width: 16px; height: 16px; cursor: pointer; accent-color: var(--green); }
+
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; display: flex; align-items: flex-start; justify-content: center; padding: 20px; overflow-y: auto; }
+  .modal { background: var(--surface); border: 1px solid var(--border2); border-radius: 16px; padding: 28px; width: 100%; max-width: 820px; margin: auto; }
+  .modal-title { font-size: 18px; font-weight: 800; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+  .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; border-top: 1px solid var(--border); padding-top: 20px; }
+
+  .lesson-grid { display: grid; grid-template-columns: 1fr 320px; gap: 16px; }
+  .lesson-preview-panel { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; position: sticky; top: 0; max-height: 80vh; overflow-y: auto; }
+  .lesson-preview-panel h3 { font-size: 12px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+
+  .phone-mockup { background: #0f1117; border-radius: 20px; padding: 16px; border: 1px solid var(--border2); font-family: 'Onest', sans-serif; }
+  .phone-header { background: var(--accent); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; }
+  .phone-header-breadcrumb { font-size: 10px; color: rgba(255,255,255,0.6); margin-bottom: 3px; }
+  .phone-header-title { font-size: 16px; font-weight: 700; color: #fff; }
+  .phone-section-title { font-size: 14px; font-weight: 700; color: #e8eaf0; margin: 12px 0 5px; }
+  .phone-text { font-size: 12px; color: #9ca3af; line-height: 1.65; margin-bottom: 5px; }
+  .phone-code { background: #1e2029; border-radius: 8px; padding: 10px; margin: 6px 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #a6e3a1; line-height: 1.5; white-space: pre-wrap; }
+  .phone-heading { font-size: 13px; font-weight: 700; color: #fff; margin: 8px 0 3px; }
+  .phone-practice { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.25); border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
+  .phone-practice-label { font-size: 9px; font-weight: 700; color: #ef4444; letter-spacing: 1px; margin-bottom: 3px; }
+  .phone-practice-text { font-size: 11px; color: #9ca3af; }
+
+  /* JSON Import specific styles */
+  .import-info { background: rgba(245,158,11,0.07); border: 1px solid rgba(245,158,11,0.2); border-radius: var(--radius2); padding: 12px 14px; margin-bottom: 14px; font-size: 12px; color: var(--text2); line-height: 1.8; }
+  .import-info b { color: var(--yellow); }
+  .import-mode-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+  .import-mode-tab { flex: 1; padding: 8px; text-align: center; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 700; border: 1px solid var(--border2); color: var(--text2); transition: all 0.15s; }
+  .import-mode-tab.active { background: rgba(245,158,11,0.13); border-color: var(--yellow); color: var(--yellow); }
+  .json-example { background: #0a0b10; border-radius: 8px; padding: 12px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #a6e3a1; line-height: 1.6; margin-top: 8px; white-space: pre-wrap; max-height: 160px; overflow-y: auto; }
+  .import-result { margin-top: 12px; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; display: none; }
+  .import-result.success { background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.25); color: var(--green); }
+  .import-result.error { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.25); color: var(--red); }
+
+  .toast { position: fixed; bottom: 24px; right: 24px; z-index: 1000; background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius); padding: 12px 16px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; box-shadow: 0 8px 24px rgba(0,0,0,0.4); transform: translateY(0); opacity: 1; transition: all 0.3s; pointer-events: none; }
+  .toast.hide { transform: translateY(20px); opacity: 0; }
+
+  .breadcrumb { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text3); }
+  .breadcrumb span { cursor: pointer; transition: color 0.15s; }
+  .breadcrumb span:hover { color: var(--accent2); }
+  .breadcrumb .sep { color: var(--text3); cursor: default; }
+  .breadcrumb .current { color: var(--text); font-weight: 600; cursor: default; }
+
+  .empty { text-align: center; padding: 48px 20px; color: var(--text3); }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-text { font-size: 14px; }
+
+  .loader { display: flex; align-items: center; justify-content: center; padding: 40px; }
+  .spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .config-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; max-width: 580px; }
+  .separator { height: 1px; background: var(--border); margin: 8px 0; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+  .chip-project { background: rgba(245,158,11,0.13); color: var(--yellow); }
+  .chip-quiz { background: rgba(34,197,94,0.13); color: var(--green); }
+  .chip-sections { background: rgba(105,112,223,0.13); color: var(--accent2); }
+
+  .level-select { display: flex; gap: 8px; flex-wrap: wrap; }
+  .level-opt { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border2); cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text2); transition: all 0.15s; }
+  .level-opt:hover { border-color: var(--accent); color: var(--accent2); }
+  .level-opt.selected { border-color: var(--accent); background: rgba(105,112,223,0.13); color: var(--accent2); }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-logo">🌐 Web<span>Guide</span> <span style="font-size:12px;color:var(--text3);font-weight:500;margin-left:4px;">Admin</span></div>
+  <div class="topbar-right">
+    <div class="db-status"><div class="db-dot" id="dbDot"></div><span id="dbLabel">Не підключено</span></div>
+    <button class="btn btn-secondary btn-sm" onclick="showPage('config')">⚙️ Firebase</button>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="sidebar-section">Контент</div>
+    <div class="nav-item" id="nav-modules" onclick="showPage('modules')"><span class="nav-icon">📦</span>Модулі</div>
+    <div class="nav-item" id="nav-topics" onclick="showPage('topics')"><span class="nav-icon">📋</span>Теми</div>
+    <div class="nav-item" id="nav-lessons" onclick="showPage('lessons')"><span class="nav-icon">📖</span>Уроки</div>
+    <div class="separator"></div>
+    <div class="sidebar-section">Налаштування</div>
+    <div class="nav-item" id="nav-config" onclick="showPage('config')"><span class="nav-icon">🔥</span>Firebase</div>
+  </div>
+  <div class="main" id="mainArea"></div>
+</div>
+
+<div class="toast hide" id="toast">
+  <span id="toastIcon">✅</span>
+  <span id="toastMsg"></span>
+</div>
+<div id="modalContainer"></div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────
+var db = null;
+var selectedModule = null, selectedTopic = null;
+
+// ─── INIT ────────────────────────────────────────────────
+var savedConfig = localStorage.getItem('wg_firebase_config');
+if (savedConfig) { try { initFirebase(JSON.parse(savedConfig)); } catch(e) {} }
+showPage('config');
+
+// ─── FIREBASE INIT ───────────────────────────────────────
+function initFirebase(config) {
+  try {
+    if (firebase.apps.length > 0) { firebase.apps.forEach(function(a) { try{a.delete();}catch(e){} }); }
+    firebase.initializeApp(config);
+    db = firebase.firestore();
+    document.getElementById('dbDot').classList.add('connected');
+    document.getElementById('dbLabel').textContent = 'Підключено';
+    localStorage.setItem('wg_firebase_config', JSON.stringify(config));
+    return true;
+  } catch(e) { toast('❌', 'Помилка: ' + e.message); return false; }
+}
+
+// ─── NAVIGATION ──────────────────────────────────────────
+function showPage(page) {
+  document.querySelectorAll('.nav-item').forEach(function(n) { n.classList.remove('active'); });
+  var navEl = document.getElementById('nav-' + page);
+  if (navEl) navEl.classList.add('active');
+  var main = document.getElementById('mainArea');
+  if (page === 'config')  renderConfig(main);
+  if (page === 'modules') renderModules(main);
+  if (page === 'topics')  renderTopics(main);
+  if (page === 'lessons') renderLessons(main);
+}
+
+// ─── TOAST ───────────────────────────────────────────────
+function toast(icon, msg) {
+  var el = document.getElementById('toast');
+  document.getElementById('toastIcon').textContent = icon;
+  document.getElementById('toastMsg').textContent = msg;
+  el.classList.remove('hide');
+  setTimeout(function() { el.classList.add('hide'); }, 3200);
+}
+
+// ─── MODAL ───────────────────────────────────────────────
+function openModal(html) {
+  document.getElementById('modalContainer').innerHTML =
+    '<div class="modal-overlay" onclick="closeModalOnOverlay(event)">' + html + '</div>';
+}
+function closeModalOnOverlay(e) { if (e.target.classList.contains('modal-overlay')) closeModal(); }
+function closeModal() { document.getElementById('modalContainer').innerHTML = ''; }
+
+// ══════════════════════════════════════════════════════════
+// CONFIG PAGE
+// ══════════════════════════════════════════════════════════
+function renderConfig(main) {
+  var saved = localStorage.getItem('wg_firebase_config');
+  var vals = { apiKey:'', authDomain:'', projectId:'', storageBucket:'', messagingSenderId:'', appId:'' };
+  if (saved) vals = JSON.parse(saved);
+  var keys = ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId'];
+  var fields = keys.map(function(k) {
+    return '<div class="form-group"><label class="form-label">' + k + '</label>' +
+      '<input class="form-input" id="cfg_' + k + '" value="' + (vals[k]||'') + '" placeholder="' + k + '" /></div>';
+  }).join('');
+  main.innerHTML = '<div class="page-header"><div>' +
+    '<div class="page-title">🔥 Firebase конфігурація</div>' +
+    '<div class="page-subtitle">Вставте дані з Firebase Console → Project Settings</div></div></div>' +
+    '<div class="config-card"><div style="display:flex;flex-direction:column;gap:14px">' + fields +
+    '<div style="display:flex;gap:10px;margin-top:8px">' +
+    '<button class="btn btn-primary" onclick="saveConfig()">🔗 Підключити Firebase</button>' +
+    '<button class="btn btn-secondary" onclick="pasteJson()">📋 Вставити JSON</button>' +
+    '</div></div></div>' +
+    '<div style="margin-top:16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;max-width:580px">' +
+    '<div style="font-size:13px;font-weight:700;margin-bottom:8px">📌 Де знайти ці дані?</div>' +
+    '<div style="font-size:13px;color:var(--text2);line-height:1.8">1. console.firebase.google.com<br>2. Project Settings (шестерня ⚙️)<br>3. Your apps → Web app (&lt;/&gt;)<br>4. Скопіюй firebaseConfig → "📋 Вставити JSON"</div></div>';
+}
+
+function pasteJson() {
+  openModal('<div class="modal"><div class="modal-title">📋 Вставте firebaseConfig JSON</div>' +
+    '<div class="form-group"><textarea class="form-textarea code" id="jsonPaste" style="min-height:160px" placeholder=\'{"apiKey":"...","authDomain":"...","projectId":"..."}\'></textarea></div>' +
+    '<div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal()">Скасувати</button>' +
+    '<button class="btn btn-primary" onclick="applyJsonPaste()">Застосувати</button></div></div>');
+}
+function applyJsonPaste() {
+  try {
+    var raw = document.getElementById('jsonPaste').value.trim();
+    var match = raw.match(/\{[\s\S]*\}/);
+    if (!match) throw new Error('Не знайдено JSON');
+    var config = JSON.parse(match[0]);
+    ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId'].forEach(function(k) {
+      var el = document.getElementById('cfg_' + k);
+      if (el && config[k]) el.value = config[k];
+    });
+    closeModal(); toast('✅', 'Дані вставлено — натисніть "Підключити"');
+  } catch(e) { toast('❌', 'Невірний JSON: ' + e.message); }
+}
+function saveConfig() {
+  var keys = ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId'];
+  var config = {}; var ok = true;
+  keys.forEach(function(k) {
+    var el = document.getElementById('cfg_' + k);
+    var val = el ? el.value.trim() : '';
+    if (!val) ok = false;
+    config[k] = val;
+  });
+  if (!ok) { toast('⚠️', 'Заповніть всі поля'); return; }
+  if (initFirebase(config)) { toast('✅', 'Firebase підключено!'); }
+}
+
+// ══════════════════════════════════════════════════════════
+// MODULES PAGE
+// ══════════════════════════════════════════════════════════
+function renderModules(main) {
+  if (!db) { main.innerHTML = noDbMsg(); return; }
+  main.innerHTML = '<div class="loader"><div class="spinner"></div></div>';
+  db.collection('modules').orderBy('order').get().then(function(snap) {
+    var modules = snap.docs.map(function(d) { return Object.assign({id: d.id}, d.data()); });
+    var list = modules.length === 0
+      ? '<div class="empty"><div class="empty-icon">📦</div><div class="empty-text">Немає модулів. Створіть перший!</div></div>'
+      : modules.map(function(m) {
+          var ds = encodeURIComponent(JSON.stringify(m));
+          return '<div class="module-card" onclick="selectModule(\'' + m.id + '\')">' +
+            '<div class="module-dot" style="background:' + (m.color||'#6970df') + '"></div>' +
+            '<div style="font-size:22px">' + (m.icon||'📦') + '</div>' +
+            '<div class="module-info"><div class="module-name">' + (m.title_uk||m.id) + '</div>' +
+            '<div class="module-meta">' + (m.level_uk||'') + ' · ' + (m.lessonCount||0) + ' уроків · ' + (m.projectCount||0) + ' проєктів</div></div>' +
+            '<div style="font-size:12px;color:var(--text3);margin-right:8px">order: ' + (m.order||'-') + '</div>' +
+            '<div class="module-actions" onclick="event.stopPropagation()">' +
+            '<button class="btn btn-sm btn-secondary" onclick="openEditModule(\'' + m.id + '\',\'' + ds + '\')">✏️</button>' +
+            '<button class="btn btn-sm btn-danger" onclick="deleteModule(\'' + m.id + '\')">🗑️</button></div></div>';
+        }).join('');
+    main.innerHTML = '<div class="page-header"><div>' +
+      '<div class="page-title">📦 Модулі</div>' +
+      '<div class="page-subtitle">HTML, CSS, JavaScript та інші курси</div></div>' +
+      '<button class="btn btn-primary" onclick="openAddModule()">+ Новий модуль</button></div>' +
+      '<div class="module-list">' + list + '</div>';
+  }).catch(function(e) { toast('❌', e.message); });
+}
+
+function selectModule(id) { selectedModule = id; showPage('topics'); }
+function openAddModule() { openModal(moduleFormModal(null, null)); }
+function openEditModule(id, dataStr) { openModal(moduleFormModal(id, JSON.parse(decodeURIComponent(dataStr)))); }
+
+function moduleFormModal(id, data) {
+  var isEdit = !!id;
+  var currentLevel = data && data.level || 'beginner';
+  return '<div class="modal"><div class="modal-title">' + (isEdit ? '✏️ Редагувати' : '➕ Новий') + ' модуль</div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">' +
+    '<div style="display:flex;flex-direction:column;gap:14px">' +
+    '<div class="form-group"><label class="form-label">🇺🇦 Назва (UA)</label>' +
+    '<input class="form-input" id="mod_title_uk" value="' + (data&&data.title_uk||'') + '" placeholder="HTML" /></div>' +
+    '<div class="form-group"><label class="form-label">🇺🇦 Підзаголовок (UA)</label>' +
+    '<input class="form-input" id="mod_subtitle_uk" value="' + (data&&data.subtitle_uk||'') + '" placeholder="Мова розмітки" /></div>' +
+    '<div class="form-group"><label class="form-label">🇺🇦 Опис (UA)</label>' +
+    '<textarea class="form-textarea" id="mod_desc_uk" placeholder="Опис курсу...">' + (data&&data.description_uk||'') + '</textarea></div></div>' +
+    '<div style="display:flex;flex-direction:column;gap:14px">' +
+    '<div class="form-group"><label class="form-label">🇬🇧 Title (EN)</label>' +
+    '<input class="form-input" id="mod_title_en" value="' + (data&&data.title_en||'') + '" placeholder="HTML" /></div>' +
+    '<div class="form-group"><label class="form-label">🇬🇧 Subtitle (EN)</label>' +
+    '<input class="form-input" id="mod_subtitle_en" value="' + (data&&data.subtitle_en||'') + '" placeholder="Markup language" /></div>' +
+    '<div class="form-group"><label class="form-label">🇬🇧 Description (EN)</label>' +
+    '<textarea class="form-textarea" id="mod_desc_en">' + (data&&data.description_en||'') + '</textarea></div></div>' +
+    '</div>' +
+    '<div style="display:flex;gap:14px;margin-top:16px;flex-wrap:wrap">' +
+    '<div class="form-group" style="width:100px"><label class="form-label">ID</label>' +
+    '<input class="form-input" id="mod_id" value="' + (id||'') + '" placeholder="html" ' + (isEdit?'disabled':'') + '/></div>' +
+    '<div class="form-group" style="width:80px"><label class="form-label">Порядок</label>' +
+    '<input class="form-input" id="mod_order" type="number" value="' + (data&&data.order||1) + '" /></div>' +
+    '<div class="form-group" style="width:110px"><label class="form-label">Колір</label>' +
+    '<input class="form-input" id="mod_color" value="' + (data&&data.color||'#6970df') + '" /></div>' +
+    '<div class="form-group" style="width:80px"><label class="form-label">Іконка</label>' +
+    '<input class="form-input" id="mod_icon" value="' + (data&&data.icon||'') + '" placeholder="🌐" style="font-size:20px;text-align:center" /></div></div>' +
+    '<div class="form-group" style="margin-top:12px"><label class="form-label">Рівень складності</label>' +
+    '<div class="level-select" id="levelSelect">' +
+    ['beginner','intermediate','advanced'].map(function(lv) {
+      var labels = {beginner:'🟢 Початковий', intermediate:'🟡 Середній', advanced:'🔴 Просунутий'};
+      return '<div class="level-opt ' + (currentLevel===lv?'selected':'') + '" data-level="' + lv + '" onclick="selectLevel(this)">' + labels[lv] + '</div>';
+    }).join('') + '</div>' +
+    '<input type="hidden" id="mod_level" value="' + currentLevel + '" /></div>' +
+    '<div style="margin-top:12px;padding:12px;background:var(--surface2);border-radius:8px;font-size:12px;color:var(--text3)">' +
+    '💡 Кількість уроків та міні-проєктів (<b style="color:var(--text2)">lessonCount</b>, <b style="color:var(--text2)">projectCount</b>) оновлюються автоматично при збереженні уроків.</div>' +
+    '<div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal()">Скасувати</button>' +
+    '<button class="btn btn-primary" onclick="saveModule(\'' + (id||'') + '\')">💾 Зберегти</button></div></div>';
+}
+
+function selectLevel(el) {
+  document.querySelectorAll('.level-opt').forEach(function(o){o.classList.remove('selected');});
+  el.classList.add('selected');
+  document.getElementById('mod_level').value = el.dataset.level;
+}
+
+function saveModule(existingId) {
+  var id = (document.getElementById('mod_id')||{value:''}).value.trim() || existingId;
+  if (!id) { toast('⚠️','Вкажіть ID'); return; }
+  var level = document.getElementById('mod_level').value || 'beginner';
+  var levelLabels = {beginner:{uk:'Початковий',en:'Beginner'}, intermediate:{uk:'Середній',en:'Intermediate'}, advanced:{uk:'Просунутий',en:'Advanced'}};
+  var data = {
+    title_uk: gv('mod_title_uk'), title_en: gv('mod_title_en'),
+    subtitle_uk: gv('mod_subtitle_uk'), subtitle_en: gv('mod_subtitle_en'),
+    description_uk: gv('mod_desc_uk'), description_en: gv('mod_desc_en'),
+    level: level,
+    level_uk: levelLabels[level].uk, level_en: levelLabels[level].en,
+    order: parseInt(gv('mod_order'))||1,
+    color: gv('mod_color')||'#6970df',
+    icon: gv('mod_icon'),
+  };
+  db.collection('modules').doc(id).set(data, {merge:true})
+    .then(function() { toast('✅','Модуль збережено'); closeModal(); showPage('modules'); })
+    .catch(function(e) { toast('❌',e.message); });
+}
+
+function deleteModule(id) {
+  if (!confirm('Видалити модуль "' + id + '" і весь його контент?')) return;
+  db.collection('modules').doc(id).delete()
+    .then(function() { toast('✅','Видалено'); showPage('modules'); })
+    .catch(function(e) { toast('❌',e.message); });
+}
+
+// ══════════════════════════════════════════════════════════
+// TOPICS PAGE
+// ══════════════════════════════════════════════════════════
+function renderTopics(main) {
+  if (!db) { main.innerHTML = noDbMsg(); return; }
+  main.innerHTML = '<div class="loader"><div class="spinner"></div></div>';
+  var modulesData = [];
+  db.collection('modules').orderBy('order').get().then(function(mSnap) {
+    modulesData = mSnap.docs.map(function(d) { return Object.assign({id:d.id},d.data()); });
+    if (!selectedModule && modulesData.length > 0) selectedModule = modulesData[0].id;
+    if (!selectedModule) { renderTopicsHTML(main, modulesData, []); return Promise.resolve(null); }
+    return db.collection('modules').doc(selectedModule).collection('topics').orderBy('order').get();
+  }).then(function(tSnap) {
+    if (!tSnap) return;
+    var topics = tSnap.docs.map(function(d) { return Object.assign({id:d.id},d.data()); });
+    renderTopicsHTML(main, modulesData, topics);
+  }).catch(function(e) { toast('❌',e.message); });
+}
+
+function renderTopicsHTML(main, modules, topics) {
+  var mod = modules.find(function(m) { return m.id === selectedModule; });
+  var modColor = (mod&&mod.color)||'#6970df';
+  var opts = modules.map(function(m) {
+    return '<option value="' + m.id + '" ' + (m.id===selectedModule?'selected':'') + '>' + (m.title_uk||m.id) + '</option>';
+  }).join('');
+  var list = topics.length === 0
+    ? '<div class="empty"><div class="empty-icon">📋</div><div class="empty-text">Немає тем. Додайте першу!</div></div>'
+    : topics.map(function(t) {
+        var ds = encodeURIComponent(JSON.stringify(t));
+        return '<div class="topic-item" onclick="selectTopic(\'' + t.id + '\')">' +
+          '<div class="topic-num" style="background:' + modColor + '22;color:' + modColor + '">' + (t.order||'?') + '</div>' +
+          '<div class="topic-info"><div class="topic-name">' + (t.title_uk||t.id) + '' + (t.isProject?' <span class="chip chip-project">🏆 Проєкт</span>':'') + '</div>' +
+          '<div class="topic-sub">' + (t.subtitle_uk||'') + '</div></div>' +
+          '<div style="display:flex;gap:8px" onclick="event.stopPropagation()">' +
+          '<button class="btn btn-sm btn-secondary" onclick="openEditTopic(\'' + t.id + '\',\'' + ds + '\')">✏️</button>' +
+          '<button class="btn btn-sm btn-danger" onclick="deleteTopic(\'' + t.id + '\')">🗑️</button></div></div>';
+      }).join('');
+  main.innerHTML = '<div class="page-header"><div>' +
+    '<div class="breadcrumb"><span onclick="showPage(\'modules\')">Модулі</span><span class="sep">›</span>' +
+    '<span class="current">' + ((mod&&mod.title_uk)||selectedModule||'—') + '</span></div>' +
+    '<div class="page-title" style="margin-top:6px">📋 Теми</div></div>' +
+    '<div style="display:flex;gap:10px">' +
+    '<select class="form-select" style="width:160px" onchange="selectedModule=this.value;showPage(\'topics\')">' + opts + '</select>' +
+    '<button class="btn btn-primary" onclick="openAddTopic()">+ Нова тема</button></div></div>' +
+    '<div class="topic-list">' + list + '</div>';
+}
+
+function selectTopic(id) { selectedTopic = id; showPage('lessons'); }
+function openAddTopic() { openModal(topicFormModal(null,null)); }
+function openEditTopic(id,dataStr) { openModal(topicFormModal(id, JSON.parse(decodeURIComponent(dataStr)))); }
+
+function topicFormModal(id, data) {
+  var isEdit = !!id;
+  return '<div class="modal" style="max-width:600px"><div class="modal-title">' + (isEdit?'✏️ Редагувати':'➕ Нова') + ' тема</div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">' +
+    '<div style="display:flex;flex-direction:column;gap:12px">' +
+    '<div class="form-group"><label class="form-label">🇺🇦 Назва (UA)</label>' +
+    '<input class="form-input" id="top_title_uk" value="' + (data&&data.title_uk||'') + '" placeholder="Основи HTML" /></div>' +
+    '<div class="form-group"><label class="form-label">🇺🇦 Підзаголовок (UA)</label>' +
+    '<input class="form-input" id="top_sub_uk" value="' + (data&&data.subtitle_uk||'') + '" placeholder="Теги, елементи" /></div></div>' +
+    '<div style="display:flex;flex-direction:column;gap:12px">' +
+    '<div class="form-group"><label class="form-label">🇬🇧 Title (EN)</label>' +
+    '<input class="form-input" id="top_title_en" value="' + (data&&data.title_en||'') + '" placeholder="HTML Basics" /></div>' +
+    '<div class="form-group"><label class="form-label">🇬🇧 Subtitle (EN)</label>' +
+    '<input class="form-input" id="top_sub_en" value="' + (data&&data.subtitle_en||'') + '" /></div></div></div>' +
+    '<div style="display:flex;gap:12px;margin-top:14px">' +
+    '<div class="form-group" style="flex:1"><label class="form-label">ID</label>' +
+    '<input class="form-input" id="top_id" value="' + (id||'') + '" placeholder="topic-1" ' + (isEdit?'disabled':'') + '/></div>' +
+    '<div class="form-group" style="width:100px"><label class="form-label">Порядок</label>' +
+    '<input class="form-input" id="top_order" type="number" value="' + (data&&data.order||1) + '" /></div></div>' +
+    '<div class="form-group" style="margin-top:12px"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text2)">' +
+    '<input type="checkbox" id="top_project" ' + (data&&data.isProject?'checked':'') + ' style="accent-color:var(--yellow);width:16px;height:16px"> 🏆 Це фінальний проєкт теми</label></div>' +
+    '<div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal()">Скасувати</button>' +
+    '<button class="btn btn-primary" onclick="saveTopic(\'' + (id||'') + '\')">💾 Зберегти</button></div></div>';
+}
+
+function saveTopic(existingId) {
+  var id = (document.getElementById('top_id')||{value:''}).value.trim() || existingId;
+  if (!id || !selectedModule) { toast('⚠️','Вкажіть ID та модуль'); return; }
+  var data = {
+    title_uk: gv('top_title_uk'), title_en: gv('top_title_en'),
+    subtitle_uk: gv('top_sub_uk'), subtitle_en: gv('top_sub_en'),
+    order: parseInt(gv('top_order'))||1,
+    isProject: (document.getElementById('top_project')||{}).checked||false,
+  };
+  db.collection('modules').doc(selectedModule).collection('topics').doc(id).set(data,{merge:true})
+    .then(function() { toast('✅','Тему збережено'); closeModal(); showPage('topics'); })
+    .catch(function(e) { toast('❌',e.message); });
+}
+
+function deleteTopic(id) {
+  if (!confirm('Видалити тему?')) return;
+  db.collection('modules').doc(selectedModule).collection('topics').doc(id).delete()
+    .then(function() { toast('✅','Видалено'); showPage('topics'); })
+    .catch(function(e) { toast('❌',e.message); });
+}
+
+// ══════════════════════════════════════════════════════════
+// LESSONS PAGE
+// ══════════════════════════════════════════════════════════
+function renderLessons(main) {
+  if (!db) { main.innerHTML = noDbMsg(); return; }
+  main.innerHTML = '<div class="loader"><div class="spinner"></div></div>';
+  var modulesData=[], topicsData=[];
+  db.collection('modules').orderBy('order').get().then(function(mSnap) {
+    modulesData = mSnap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+    if (!selectedModule && modulesData.length>0) selectedModule = modulesData[0].id;
+    return db.collection('modules').doc(selectedModule).collection('topics').orderBy('order').get();
+  }).then(function(tSnap) {
+    topicsData = tSnap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+    if (!selectedTopic && topicsData.length>0) selectedTopic = topicsData[0].id;
+    return db.collection('modules').doc(selectedModule).collection('topics').doc(selectedTopic).collection('lessons').orderBy('order').get();
+  }).then(function(lSnap) {
+    var lessons = lSnap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+    renderLessonsHTML(main, modulesData, topicsData, lessons);
+  }).catch(function(e) { toast('❌',e.message); });
+}
+
+function renderLessonsHTML(main, modules, topics, lessons) {
+  var mod = modules.find(function(m){return m.id===selectedModule;});
+  var top = topics.find(function(t){return t.id===selectedTopic;});
+  var mOpts = modules.map(function(m){return '<option value="'+m.id+'" '+(m.id===selectedModule?'selected':'')+'>'+(m.title_uk||m.id)+'</option>';}).join('');
+  var tOpts = topics.map(function(t){return '<option value="'+t.id+'" '+(t.id===selectedTopic?'selected':'')+'>'+(t.title_uk||t.id)+'</option>';}).join('');
+  var list = lessons.length===0
+    ? '<div class="empty"><div class="empty-icon">📖</div><div class="empty-text">Немає уроків. Додайте перший!</div></div>'
+    : lessons.map(function(l){
+        var ds = encodeURIComponent(JSON.stringify(l));
+        var secCount = (l.sections||[]).length;
+        var qCount = (l.quiz||[]).length;
+        return '<div class="lesson-item">' +
+          '<div class="lesson-num">'+(l.order||'?')+'</div>' +
+          '<div class="lesson-name">'+(l.title_uk||l.id)+'</div>' +
+          (secCount ? '<span class="chip chip-sections">'+secCount+' секцій</span>' : '') +
+          (qCount ? '<span class="chip chip-quiz">Quiz '+qCount+'q</span>' : '') +
+          '<div style="display:flex;gap:8px;margin-left:auto">' +
+          '<button class="btn btn-sm btn-secondary" onclick="openLessonEditor(\''+l.id+'\',\''+ds+'\')">✏️ Редагувати</button>' +
+          '<button class="btn btn-sm btn-danger" onclick="deleteLesson(\''+l.id+'\')">🗑️</button></div></div>';
+      }).join('');
+  main.innerHTML = '<div class="page-header"><div>' +
+    '<div class="breadcrumb"><span onclick="showPage(\'modules\')">Модулі</span><span class="sep">›</span>' +
+    '<span onclick="showPage(\'topics\')">'+(mod&&mod.title_uk||selectedModule||'—')+'</span><span class="sep">›</span>' +
+    '<span class="current">'+(top&&top.title_uk||selectedTopic||'—')+'</span></div>' +
+    '<div class="page-title" style="margin-top:6px">📖 Уроки</div></div>' +
+    '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
+    '<select class="form-select" style="width:140px" onchange="selectedModule=this.value;selectedTopic=null;renderLessons(document.getElementById(\'mainArea\'))">'+mOpts+'</select>' +
+    '<select class="form-select" style="width:200px" onchange="selectedTopic=this.value;renderLessons(document.getElementById(\'mainArea\'))">'+tOpts+'</select>' +
+    '<button class="btn btn-primary" onclick="openLessonEditor(null,null)">+ Новий урок</button></div></div>' +
+    '<div class="lesson-list">'+list+'</div>';
+}
+
+// ─── LESSON EDITOR ────────────────────────────────────────
+function openLessonEditor(id, dataStr) {
+  var data = dataStr ? JSON.parse(decodeURIComponent(dataStr)) : null;
+  openModal(lessonEditorModal(id, data));
+  updateLessonPreview();
+}
+
+function lessonEditorModal(id, data) {
+  var isEdit = !!id;
+  var sections = (data&&data.sections)||[];
+  var quiz = (data&&data.quiz)||[];
+  return '<div class="modal"><div class="modal-title">'+(isEdit?'✏️ Редагувати':'➕ Новий')+' урок</div>' +
+    '<div class="tabs">' +
+    '<div class="tab active" onclick="switchTab(this,\'ltab_info\')">📝 Основне</div>' +
+    '<div class="tab" onclick="switchTab(this,\'ltab_content\')">📄 Контент</div>' +
+    '<div class="tab" onclick="switchTab(this,\'ltab_quiz\')">🧠 Тест</div>' +
+    '<div class="tab" onclick="switchTab(this,\'ltab_practice\')">💻 Практика</div></div>' +
+
+    /* TAB: INFO */
+    '<div id="ltab_info">' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">' +
+    '<div class="form-group"><label class="form-label">🇺🇦 Назва уроку (UA)</label>' +
+    '<input class="form-input" id="les_title_uk" value="'+(data&&data.title_uk||'')+'" oninput="updateLessonPreview()" placeholder="Що таке HTML?" /></div>' +
+    '<div class="form-group"><label class="form-label">🇬🇧 Title (EN)</label>' +
+    '<input class="form-input" id="les_title_en" value="'+(data&&data.title_en||'')+'" placeholder="What is HTML?" /></div></div>' +
+    '<div style="display:flex;gap:12px;margin-top:14px">' +
+    '<div class="form-group" style="flex:1"><label class="form-label">ID</label>' +
+    '<input class="form-input" id="les_id" value="'+(id||'')+'" placeholder="html-1-1" '+(isEdit?'disabled':'')+'/></div>' +
+    '<div class="form-group" style="width:100px"><label class="form-label">Порядок</label>' +
+    '<input class="form-input" id="les_order" type="number" value="'+(data&&data.order||1)+'" /></div></div>' +
+    '<div style="margin-top:14px;padding:12px;background:var(--surface2);border-radius:8px;font-size:12px;color:var(--text3);line-height:1.7">' +
+    '📌 Контент уроку будується у вкладці <b style="color:var(--accent2)">📄 Контент</b>.<br>Кожна секція — це окремий блок з заголовком. Усередині секції можна додавати текст, код, підзаголовки та практичне завдання.</div></div>' +
+
+    /* TAB: CONTENT */
+    '<div id="ltab_content" style="display:none">' +
+    '<div class="lesson-grid">' +
+    '<div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">' +
+    '<div style="font-size:13px;color:var(--text2)">Секції уроку</div>' +
+    '<div style="display:flex;gap:8px">' +
+    '<button class="btn btn-sm btn-import" onclick="openJsonImport()">📥 Імпорт JSON</button>' +
+    '<button class="btn btn-secondary btn-sm" onclick="addSection()">+ Секція</button></div></div>' +
+    '<div id="sectionsContainer">'+sections.map(function(s,i){return renderSectionForm(s,i);}).join('')+'</div></div>' +
+    '<div class="lesson-preview-panel"><h3>📱 Прев\'ю (телефон)</h3><div class="phone-mockup" id="lessonPhonePreview"><div style="color:var(--text3);font-size:12px;text-align:center;padding:20px">Заповніть секції щоб побачити прев\'ю</div></div></div>' +
+    '</div></div>' +
+
+    /* TAB: QUIZ */
+    '<div id="ltab_quiz" style="display:none">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">' +
+    '<div style="font-size:13px;color:var(--text2)">Питання тесту</div>' +
+    '<div style="display:flex;gap:8px">' +
+    '<button class="btn btn-sm btn-import" onclick="openQuizJsonImport()">📥 Імпорт JSON</button>' +
+    '<button class="btn btn-secondary btn-sm" onclick="addQuizQ()">+ Питання</button></div></div>' +
+    '<div id="quizContainer">'+
+    (quiz.length===0
+      ? '<div class="empty" style="padding:24px"><div class="empty-icon">🧠</div><div class="empty-text">Немає питань. Натисніть "+ Питання"</div></div>'
+      : quiz.map(function(q,i){return renderQuizQForm(q,i);}).join(''))+'</div></div>' +
+
+    /* TAB: PRACTICE */
+    '<div id="ltab_practice" style="display:none">' +
+    '<div style="padding:10px 14px;background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.2);border-radius:8px;margin-bottom:16px;font-size:12px;color:var(--text2)">' +
+    '💻 Практичне завдання відображається внизу відповідної секції (і прив\'язується до секції). Тут можна задати глобальне практичне завдання для всього уроку.</div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">' +
+    '<div class="form-group"><label class="form-label">🇺🇦 Завдання (UA)</label>' +
+    '<textarea class="form-textarea" id="prac_task_uk">'+(data&&data.practice_task_uk||'')+'</textarea></div>' +
+    '<div class="form-group"><label class="form-label">🇬🇧 Task (EN)</label>' +
+    '<textarea class="form-textarea" id="prac_task_en">'+(data&&data.practice_task_en||'')+'</textarea></div></div>' +
+    '<div class="form-group" style="margin-top:12px"><label class="form-label">Стартовий код</label>' +
+    '<textarea class="form-textarea code" id="prac_startCode">'+(data&&data.practice_startCode||'')+'</textarea></div>' +
+    '<div class="form-group"><label class="form-label">Зразок рішення</label>' +
+    '<textarea class="form-textarea code" id="prac_solution">'+(data&&data.practice_solution||'')+'</textarea></div></div>' +
+
+    '<div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal()">Скасувати</button>' +
+    '<button class="btn btn-primary" onclick="saveLesson(\''+(id||'')+'\')">💾 Зберегти урок</button></div></div>';
+}
+
+// ══════════════════════════════════════════════════════════
+// JSON IMPORT — SECTIONS
+// ══════════════════════════════════════════════════════════
+function openJsonImport() {
+  var exampleNew = JSON.stringify({sections:[{sectionTitle_uk:"Що таке HTML",sectionTitle_en:"What is HTML",blocks:[{type:"text",content_uk:"HTML — мова розмітки.",content_en:"HTML is a markup language."},{type:"code",content_uk:"<p>Hello</p>",content_en:"<p>Hello</p>"}]}]}, null, 2);
+  var exampleOld = JSON.stringify({sections:[{sectionTitle:"Що таке HTML",blocks:[{type:"text",content:"HTML — мова розмітки."},{type:"code",content:"<p>Hello</p>"}],practice:{task:"Напиши тег",startCode:"<p></p>"}}]}, null, 2);
+
+  var html = '<div class="modal" style="max-width:700px">' +
+    '<div class="modal-title">📥 Імпорт секцій з JSON</div>' +
+    '<div class="import-info">' +
+    '<b>Підтримувані формати:</b><br>' +
+    '• <b>Новий</b> — поля <code style="background:#111;padding:1px 5px;border-radius:3px">content_uk</code> / <code style="background:#111;padding:1px 5px;border-radius:3px">content_en</code> (двомовний)<br>' +
+    '• <b>Старий (.ts файли)</b> — поле <code style="background:#111;padding:1px 5px;border-radius:3px">content</code> → автоматично стане <code style="background:#111;padding:1px 5px;border-radius:3px">content_uk</code><br>' +
+    '• Старий <code style="background:#111;padding:1px 5px;border-radius:3px">practice: {task, startCode}</code> → конвертується у блок типу <b>practice</b>' +
+    '</div>' +
+
+    '<div class="import-mode-tabs">' +
+    '<div class="import-mode-tab active" id="imodeNew" onclick="setImportMode(\'new\')">✨ Новий формат (двомовний)</div>' +
+    '<div class="import-mode-tab" id="imodeOld" onclick="setImportMode(\'old\')">📁 Старий формат (.ts)</div>' +
+    '</div>' +
+
+    '<div id="importExampleBlock">' +
+    '<div style="font-size:11px;color:var(--text3);margin-bottom:4px">Приклад структури:</div>' +
+    '<div class="json-example" id="importExampleCode">' + escHtml(exampleNew) + '</div></div>' +
+
+    '<div class="form-group" style="margin-top:12px">' +
+    '<label class="form-label">Вставте JSON</label>' +
+    '<textarea class="form-textarea code" id="sectionsJsonInput" style="min-height:200px" placeholder="Вставте ваш JSON тут..."></textarea></div>' +
+
+    '<div class="form-group" style="margin-top:8px">' +
+    '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text2)">' +
+    '<input type="checkbox" id="importReplace" style="accent-color:var(--red);width:15px;height:15px"> ' +
+    '🗑️ Замінити існуючі секції (інакше — додати до поточних)</label></div>' +
+
+    '<div class="import-result" id="importResult"></div>' +
+
+    '<div class="modal-footer">' +
+    '<button class="btn btn-secondary" onclick="closeModal()">Скасувати</button>' +
+    '<button class="btn btn-import" onclick="previewJsonImport()">👁️ Перевірити</button>' +
+    '<button class="btn btn-primary" onclick="applyJsonImport()">✅ Імпортувати</button></div></div>';
+
+  // Store example strings for switching
+  window._importExamples = { new: exampleNew, old: exampleOld };
+  
+  // Push on top of current modal without losing lesson editor state
+  var overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.id = 'importOverlay';
+  overlay.innerHTML = html;
+  overlay.addEventListener('click', function(e) {
+    if (e.target === overlay) overlay.remove();
+  });
+  document.body.appendChild(overlay);
+}
+
+function setImportMode(mode) {
+  document.getElementById('imodeNew').classList.toggle('active', mode === 'new');
+  document.getElementById('imodeOld').classList.toggle('active', mode === 'old');
+  document.getElementById('importExampleCode').textContent = window._importExamples[mode] || '';
+}
+
+function parseImportedSections(raw) {
+  // Strip TypeScript export syntax if pasted from .ts file
+  raw = raw.trim();
+  // Remove: export const xxx: SectionedLesson = { ... }
+  raw = raw.replace(/^export\s+const\s+\w+\s*:\s*\w+\s*=\s*/, '');
+  // Remove trailing semicolons
+  raw = raw.replace(/;\s*$/, '');
+  // Try to extract JSON object
+  var match = raw.match(/\{[\s\S]*\}/);
+  if (!match) throw new Error('JSON об\'єкт не знайдено. Переконайтесь що вставили правильну структуру.');
+  var parsed = JSON.parse(match[0]);
+  
+  // Support both { sections: [...] } and direct [...] array
+  var sections = Array.isArray(parsed) ? parsed : (parsed.sections || []);
+  if (!sections.length) throw new Error('Секції не знайдено. Перевірте структуру JSON.');
+
+  return sections.map(function(s) {
+    // Normalize sectionTitle fields
+    var title_uk = s.sectionTitle_uk || s.sectionTitle || '';
+    var title_en = s.sectionTitle_en || s.sectionTitle_en || '';
+
+    var blocks = (s.blocks || []).map(function(b) {
+      // Normalize content fields (old → new)
+      if (b.type === 'practice') {
+        return {
+          type: 'practice',
+          task_uk: b.task_uk || b.task || '',
+          task_en: b.task_en || '',
+          startCode: b.startCode || '',
+        };
+      }
+      return {
+        type: b.type || 'text',
+        content_uk: b.content_uk || b.content || '',
+        content_en: b.content_en || '',
+      };
+    });
+
+    // Convert old-style practice field to block
+    if (s.practice && s.practice.task) {
+      blocks.push({
+        type: 'practice',
+        task_uk: s.practice.task_uk || s.practice.task || '',
+        task_en: s.practice.task_en || '',
+        startCode: s.practice.startCode || '',
+      });
+    }
+
+    return {
+      sectionTitle_uk: title_uk,
+      sectionTitle_en: title_en,
+      blocks: blocks,
+    };
+  });
+}
+
+function previewJsonImport() {
+  var resultEl = document.getElementById('importResult');
+  try {
+    var raw = document.getElementById('sectionsJsonInput').value;
+    var sections = parseImportedSections(raw);
+    resultEl.style.display = 'block';
+    resultEl.className = 'import-result success';
+    resultEl.textContent = '✅ Знайдено ' + sections.length + ' секцій, ' +
+      sections.reduce(function(acc, s) { return acc + (s.blocks||[]).length; }, 0) + ' блоків. Натисніть "Імпортувати" для застосування.';
+  } catch(e) {
+    resultEl.style.display = 'block';
+    resultEl.className = 'import-result error';
+    resultEl.textContent = '❌ ' + e.message;
+  }
+}
+
+function applyJsonImport() {
+  try {
+    var raw = document.getElementById('sectionsJsonInput').value;
+    var sections = parseImportedSections(raw);
+    var replace = document.getElementById('importReplace').checked;
+    var container = document.getElementById('sectionsContainer');
+    if (!container) { toast('❌', 'Відкрийте редактор уроку спочатку'); return; }
+
+    if (replace) {
+      container.innerHTML = '';
+    }
+
+    var startIdx = container.querySelectorAll('.section-editor').length;
+    sections.forEach(function(s, i) {
+      var div = document.createElement('div');
+      div.innerHTML = renderSectionForm(s, startIdx + i);
+      container.appendChild(div.firstElementChild);
+    });
+
+    updateLessonPreview();
+    document.getElementById('importOverlay').remove();
+    toast('✅', 'Імпортовано ' + sections.length + ' секцій!');
+  } catch(e) {
+    var resultEl = document.getElementById('importResult');
+    resultEl.style.display = 'block';
+    resultEl.className = 'import-result error';
+    resultEl.textContent = '❌ ' + e.message;
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+// JSON IMPORT — QUIZ
+// ══════════════════════════════════════════════════════════
+function openQuizJsonImport() {
+  var exampleNew = JSON.stringify([{question_uk:"Що таке HTML?",question_en:"What is HTML?",options_uk:["Мова програмування","Мова розмітки","База даних","ОС"],options_en:["Programming language","Markup language","Database","OS"],correct:1,sectionTitle:"Що таке HTML"}], null, 2);
+  var exampleOld = JSON.stringify([{question:"Що таке HTML?",options:["Мова програмування","Мова розмітки","База даних","ОС"],correct:1,sectionTitle:"Що таке HTML"}], null, 2);
+
+  window._quizImportExamples = { new: exampleNew, old: exampleOld };
+
+  var html = '<div class="modal" style="max-width:700px">' +
+    '<div class="modal-title">📥 Імпорт питань тесту з JSON</div>' +
+    '<div class="import-info">' +
+    '<b>Підтримувані формати:</b><br>' +
+    '• <b>Новий</b> — <code style="background:#111;padding:1px 5px;border-radius:3px">question_uk/en</code>, <code style="background:#111;padding:1px 5px;border-radius:3px">options_uk/en</code><br>' +
+    '• <b>Старий</b> — <code style="background:#111;padding:1px 5px;border-radius:3px">question</code>, <code style="background:#111;padding:1px 5px;border-radius:3px">options</code> → автоматично стане <code style="background:#111;padding:1px 5px;border-radius:3px">_uk</code>' +
+    '</div>' +
+
+    '<div class="import-mode-tabs">' +
+    '<div class="import-mode-tab active" id="qimodeNew" onclick="setQuizImportMode(\'new\')">✨ Новий формат</div>' +
+    '<div class="import-mode-tab" id="qimodeOld" onclick="setQuizImportMode(\'old\')">📁 Старий формат (.ts)</div>' +
+    '</div>' +
+
+    '<div style="font-size:11px;color:var(--text3);margin-bottom:4px">Приклад:</div>' +
+    '<div class="json-example" id="quizImportExampleCode">' + escHtml(exampleNew) + '</div>' +
+
+    '<div class="form-group" style="margin-top:12px">' +
+    '<label class="form-label">Вставте JSON масив питань</label>' +
+    '<textarea class="form-textarea code" id="quizJsonInput" style="min-height:180px" placeholder="[{question_uk: ..., options_uk: [...], correct: 0}]"></textarea></div>' +
+
+    '<div class="form-group" style="margin-top:8px">' +
+    '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text2)">' +
+    '<input type="checkbox" id="quizImportReplace" style="accent-color:var(--red);width:15px;height:15px"> ' +
+    '🗑️ Замінити існуючі питання</label></div>' +
+
+    '<div class="import-result" id="quizImportResult"></div>' +
+
+    '<div class="modal-footer">' +
+    '<button class="btn btn-secondary" onclick="closeQuizImport()">Скасувати</button>' +
+    '<button class="btn btn-import" onclick="previewQuizImport()">👁️ Перевірити</button>' +
+    '<button class="btn btn-primary" onclick="applyQuizImport()">✅ Імпортувати</button></div></div>';
+
+  var overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.id = 'quizImportOverlay';
+  overlay.innerHTML = html;
+  overlay.addEventListener('click', function(e) { if (e.target === overlay) overlay.remove(); });
+  document.body.appendChild(overlay);
+}
+
+function closeQuizImport() {
+  var el = document.getElementById('quizImportOverlay');
+  if (el) el.remove();
+}
+
+function setQuizImportMode(mode) {
+  document.getElementById('qimodeNew').classList.toggle('active', mode === 'new');
+  document.getElementById('qimodeOld').classList.toggle('active', mode === 'old');
+  document.getElementById('quizImportExampleCode').textContent = window._quizImportExamples[mode] || '';
+}
+
+function parseImportedQuiz(raw) {
+  raw = raw.trim();
+  raw = raw.replace(/^export\s+const\s+\w+\s*:\s*\w+\s*=\s*/, '');
+  raw = raw.replace(/;\s*$/, '');
+  // Could be inside { quiz: [...] } or direct array
+  var parsed;
+  var arrMatch = raw.match(/\[[\s\S]*\]/);
+  var objMatch = raw.match(/\{[\s\S]*\}/);
+  if (arrMatch) {
+    parsed = JSON.parse(arrMatch[0]);
+  } else if (objMatch) {
+    var obj = JSON.parse(objMatch[0]);
+    parsed = obj.quiz || [];
+  } else {
+    throw new Error('Масив питань не знайдено');
+  }
+  if (!parsed.length) throw new Error('Питань не знайдено');
+  return parsed.map(function(q) {
+    return {
+      question_uk: q.question_uk || q.question || '',
+      question_en: q.question_en || '',
+      options_uk: q.options_uk || q.options || ['','','',''],
+      options_en: q.options_en || ['','','',''],
+      correct: typeof q.correct === 'number' ? q.correct : 0,
+      sectionTitle: q.sectionTitle || '',
+    };
+  });
+}
+
+function previewQuizImport() {
+  var resultEl = document.getElementById('quizImportResult');
+  try {
+    var raw = document.getElementById('quizJsonInput').value;
+    var questions = parseImportedQuiz(raw);
+    resultEl.style.display = 'block';
+    resultEl.className = 'import-result success';
+    resultEl.textContent = '✅ Знайдено ' + questions.length + ' питань. Натисніть "Імпортувати" для застосування.';
+  } catch(e) {
+    resultEl.style.display = 'block';
+    resultEl.className = 'import-result error';
+    resultEl.textContent = '❌ ' + e.message;
+  }
+}
+
+function applyQuizImport() {
+  try {
+    var raw = document.getElementById('quizJsonInput').value;
+    var questions = parseImportedQuiz(raw);
+    var replace = document.getElementById('quizImportReplace').checked;
+    var container = document.getElementById('quizContainer');
+    if (!container) { toast('❌', 'Відкрийте редактор уроку спочатку'); return; }
+
+    if (replace) {
+      container.innerHTML = '';
+    } else {
+      var empty = container.querySelector('.empty');
+      if (empty) empty.remove();
+    }
+
+    var startIdx = container.querySelectorAll('.quiz-question').length;
+    questions.forEach(function(q, i) {
+      var div = document.createElement('div');
+      div.innerHTML = renderQuizQForm(q, startIdx + i);
+      container.appendChild(div.firstElementChild);
+    });
+
+    document.getElementById('quizImportOverlay').remove();
+    toast('✅', 'Імпортовано ' + questions.length + ' питань!');
+  } catch(e) {
+    var resultEl = document.getElementById('quizImportResult');
+    resultEl.style.display = 'block';
+    resultEl.className = 'import-result error';
+    resultEl.textContent = '❌ ' + e.message;
+  }
+}
+
+// ─── SECTION FORM ─────────────────────────────────────────
+function renderSectionForm(s, i) {
+  var blocks = s.blocks||[];
+  return '<div class="section-editor" id="section_'+i+'">' +
+    '<div class="section-header"><span class="section-num">Секція '+(i+1)+'</span>' +
+    '<div style="flex:1"></div>' +
+    '<button class="btn btn-icon" style="font-size:11px" onclick="removeSection('+i+');updateLessonPreview()">✕</button></div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">' +
+    '<div class="form-group"><label class="form-label">🇺🇦 Заголовок (UA)</label>' +
+    '<input class="form-input" id="sec'+i+'_title_uk" value="'+(s.sectionTitle_uk||s.sectionTitle||'')+'" oninput="updateLessonPreview()" placeholder="Що таке HTML?" /></div>' +
+    '<div class="form-group"><label class="form-label">🇬🇧 Title (EN)</label>' +
+    '<input class="form-input" id="sec'+i+'_title_en" value="'+(s.sectionTitle_en||'')+'" placeholder="What is HTML?" /></div></div>' +
+    '<div id="blocksContainer_'+i+'" style="display:flex;flex-direction:column;gap:8px">'+
+    blocks.map(function(b,bi){return renderBlockForm(b,i,bi);}).join('')+'</div>' +
+    '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">' +
+    '<button class="btn btn-sm btn-secondary" onclick="addBlock('+i+',\'text\')">+ Текст</button>' +
+    '<button class="btn btn-sm btn-secondary" onclick="addBlock('+i+',\'code\')">+ Код</button>' +
+    '<button class="btn btn-sm btn-secondary" onclick="addBlock('+i+',\'heading\')">+ Підзаголовок</button>' +
+    '<button class="btn btn-sm" style="background:rgba(239,68,68,0.1);color:var(--red);border:1px solid rgba(239,68,68,0.2)" onclick="addBlock('+i+',\'practice\')">+ Практика</button></div></div>';
+}
+
+function renderBlockForm(b, si, bi) {
+  var typeClass = {text:'block-type-text',code:'block-type-code',heading:'block-type-heading',practice:'block-type-practice'}[b.type]||'block-type-text';
+  var isCode = b.type==='code';
+  var isPractice = b.type==='practice';
+  return '<div class="block-editor" id="block_'+si+'_'+bi+'">' +
+    '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">' +
+    '<span class="block-type-badge '+typeClass+'">'+b.type+'</span><div style="flex:1"></div>' +
+    '<button class="btn btn-icon" style="font-size:11px" onclick="removeBlock('+si+','+bi+');updateLessonPreview()">✕</button></div>' +
+    (isPractice
+      ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+        '<div class="form-group"><label class="form-label">🇺🇦 Завдання</label><textarea class="form-textarea" id="blk'+si+'_'+bi+'_task_uk" oninput="updateLessonPreview()">'+(b.task_uk||b.task||'')+'</textarea></div>' +
+        '<div class="form-group"><label class="form-label">🇬🇧 Task</label><textarea class="form-textarea" id="blk'+si+'_'+bi+'_task_en">'+(b.task_en||'')+'</textarea></div></div>' +
+        '<div class="form-group" style="margin-top:8px"><label class="form-label">Стартовий код</label><textarea class="form-textarea code" id="blk'+si+'_'+bi+'_startCode" oninput="updateLessonPreview()">'+(b.startCode||'')+'</textarea></div>'
+      : '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+        '<div class="form-group"><label class="form-label">🇺🇦 Контент</label>' +
+        '<textarea class="'+(isCode?'form-textarea code':'form-textarea')+'" id="blk'+si+'_'+bi+'_content_uk" oninput="updateLessonPreview()">'+(b.content_uk||b.content||'')+'</textarea></div>' +
+        '<div class="form-group"><label class="form-label">🇬🇧 Content</label>' +
+        '<textarea class="'+(isCode?'form-textarea code':'form-textarea')+'" id="blk'+si+'_'+bi+'_content_en">'+(b.content_en||'')+'</textarea></div></div>'
+    ) + '</div>';
+}
+
+function renderQuizQForm(q, i) {
+  var opts = [0,1,2,3].map(function(oi) {
+    var letter = ['A','B','C','D'][oi];
+    var isCorrect = q.correct===oi;
+    return '<div class="option-row">' +
+      '<div class="option-letter '+(isCorrect?'correct':'')+'">'+letter+'</div>' +
+      '<input class="form-input" id="qq'+i+'_opt'+oi+'_uk" value="'+escAttr((q.options_uk&&q.options_uk[oi])||(q.options&&q.options[oi])||'')+'" placeholder="Варіант '+(oi+1)+' (UA)" />' +
+      '<input class="form-input" style="width:42%" id="qq'+i+'_opt'+oi+'_en" value="'+escAttr((q.options_en&&q.options_en[oi])||'')+'" placeholder="Option (EN)" />' +
+      '<input type="radio" class="radio-correct" name="correct_'+i+'" value="'+oi+'" '+(isCorrect?'checked':'')+' title="✅ Правильна відповідь" /></div>';
+  }).join('');
+  return '<div class="quiz-question" id="quizQ_'+i+'">' +
+    '<div class="quiz-q-header"><span class="section-num">Питання '+(i+1)+'</span><div style="flex:1"></div>' +
+    '<button class="btn btn-icon" style="font-size:11px" onclick="removeQuizQ('+i+')">✕</button></div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">' +
+    '<div class="form-group"><label class="form-label">🇺🇦 Питання (UA)</label>' +
+    '<input class="form-input" id="qq'+i+'_q_uk" value="'+escAttr(q.question_uk||q.question||'')+'" placeholder="Що означає HTML?" /></div>' +
+    '<div class="form-group"><label class="form-label">🇬🇧 Question (EN)</label>' +
+    '<input class="form-input" id="qq'+i+'_q_en" value="'+escAttr(q.question_en||'')+'" placeholder="What does HTML stand for?" /></div></div>' +
+    opts +
+    '<div class="form-group" style="margin-top:10px"><label class="form-label">Назва секції</label>' +
+    '<input class="form-input" id="qq'+i+'_section" value="'+escAttr(q.sectionTitle||'')+'" placeholder="Що таке HTML" /></div></div>';
+}
+
+// ─── ADD / REMOVE HELPERS ─────────────────────────────────
+function addSection() {
+  var c = document.getElementById('sectionsContainer');
+  var i = c.querySelectorAll('.section-editor').length;
+  var div = document.createElement('div');
+  div.innerHTML = renderSectionForm({sectionTitle_uk:'',sectionTitle_en:'',blocks:[]}, i);
+  c.appendChild(div.firstElementChild);
+  updateLessonPreview();
+}
+function removeSection(i) { var el=document.getElementById('section_'+i); if(el){el.remove();updateLessonPreview();} }
+function addBlock(si, type) {
+  var c = document.getElementById('blocksContainer_'+si);
+  var bi = c.querySelectorAll('.block-editor').length;
+  var div = document.createElement('div');
+  div.innerHTML = renderBlockForm({type:type,content_uk:'',content_en:'',task_uk:'',task_en:'',startCode:''}, si, bi);
+  c.appendChild(div.firstElementChild);
+  updateLessonPreview();
+}
+function removeBlock(si,bi) { var el=document.getElementById('block_'+si+'_'+bi); if(el){el.remove();updateLessonPreview();} }
+function addQuizQ() {
+  var c = document.getElementById('quizContainer');
+  var empty = c.querySelector('.empty'); if(empty) empty.remove();
+  var i = c.querySelectorAll('.quiz-question').length;
+  var div = document.createElement('div');
+  div.innerHTML = renderQuizQForm({question_uk:'',question_en:'',options_uk:['','','',''],options_en:['','','',''],correct:0}, i);
+  c.appendChild(div.firstElementChild);
+}
+function removeQuizQ(i) { var el=document.getElementById('quizQ_'+i); if(el) el.remove(); }
+
+// ─── LIVE PREVIEW ─────────────────────────────────────────
+function updateLessonPreview() {
+  var preview = document.getElementById('lessonPhonePreview');
+  if (!preview) return;
+  var title = (document.getElementById('les_title_uk')||{value:''}).value || 'Урок';
+  var sEls = document.querySelectorAll('.section-editor');
+  if (sEls.length === 0) {
+    preview.innerHTML = '<div style="color:var(--text3);font-size:12px;text-align:center;padding:20px">Додайте секцію щоб побачити прев\'ю</div>';
+    return;
+  }
+  var html = '<div class="phone-header"><div class="phone-header-breadcrumb">Урок</div><div class="phone-header-title">'+escHtml(title)+'</div></div>';
+  sEls.forEach(function(el, i) {
+    var secTitle = (document.getElementById('sec'+i+'_title_uk')||{value:''}).value;
+    if (secTitle) html += '<div class="phone-section-title">'+escHtml(secTitle)+'</div>';
+    var bEls = el.querySelectorAll('.block-editor');
+    bEls.forEach(function(be, bi) {
+      var typeEl = be.querySelector('.block-type-badge');
+      var type = typeEl ? typeEl.textContent.trim() : 'text';
+      if (type === 'text') {
+        var content = (document.getElementById('blk'+i+'_'+bi+'_content_uk')||{value:''}).value;
+        if (content) html += '<div class="phone-text">'+escHtml(content)+'</div>';
+      } else if (type === 'code') {
+        var content = (document.getElementById('blk'+i+'_'+bi+'_content_uk')||{value:''}).value;
+        if (content) html += '<div class="phone-code">'+escHtml(content)+'</div>';
+      } else if (type === 'heading') {
+        var content = (document.getElementById('blk'+i+'_'+bi+'_content_uk')||{value:''}).value;
+        if (content) html += '<div class="phone-heading">'+escHtml(content)+'</div>';
+      } else if (type === 'practice') {
+        var task = (document.getElementById('blk'+i+'_'+bi+'_task_uk')||{value:''}).value;
+        var code = (document.getElementById('blk'+i+'_'+bi+'_startCode')||{value:''}).value;
+        if (task || code) {
+          html += '<div class="phone-practice"><div class="phone-practice-label">ПРАКТИЧНЕ ЗАВДАННЯ</div>';
+          if (task) html += '<div class="phone-practice-text">'+escHtml(task)+'</div>';
+          if (code) html += '<div class="phone-code" style="margin-top:6px">'+escHtml(code)+'</div>';
+          html += '</div>';
+        }
+      }
+    });
+  });
+  preview.innerHTML = html;
+}
+
+// ─── SAVE LESSON ──────────────────────────────────────────
+function saveLesson(existingId) {
+  var lesId = (document.getElementById('les_id')||{value:''}).value.trim() || existingId;
+  if (!lesId) { toast('⚠️','Вкажіть ID уроку'); return; }
+  if (!selectedModule || !selectedTopic) { toast('⚠️','Оберіть модуль та тему'); return; }
+
+  var sEls = document.querySelectorAll('.section-editor');
+  var sections = Array.from(sEls).map(function(el,i) {
+    var bEls = el.querySelectorAll('.block-editor');
+    return {
+      sectionTitle_uk: (document.getElementById('sec'+i+'_title_uk')||{value:''}).value,
+      sectionTitle_en: (document.getElementById('sec'+i+'_title_en')||{value:''}).value,
+      blocks: Array.from(bEls).map(function(be,bi) {
+        var typeEl = be.querySelector('.block-type-badge');
+        var type = typeEl ? typeEl.textContent.trim() : 'text';
+        if (type === 'practice') {
+          return {
+            type: 'practice',
+            task_uk: (document.getElementById('blk'+i+'_'+bi+'_task_uk')||{value:''}).value,
+            task_en: (document.getElementById('blk'+i+'_'+bi+'_task_en')||{value:''}).value,
+            startCode: (document.getElementById('blk'+i+'_'+bi+'_startCode')||{value:''}).value,
+          };
+        }
+        return {
+          type: type,
+          content_uk: (document.getElementById('blk'+i+'_'+bi+'_content_uk')||{value:''}).value,
+          content_en: (document.getElementById('blk'+i+'_'+bi+'_content_en')||{value:''}).value,
+        };
+      })
+    };
+  });
+
+  var qEls = document.querySelectorAll('.quiz-question');
+  var quiz = Array.from(qEls).map(function(el,i) {
+    var radios = document.querySelectorAll('input[name="correct_'+i+'"]');
+    var correct = 0;
+    radios.forEach(function(r,ri) { if(r.checked) correct = ri; });
+    return {
+      question_uk: (document.getElementById('qq'+i+'_q_uk')||{value:''}).value,
+      question_en: (document.getElementById('qq'+i+'_q_en')||{value:''}).value,
+      options_uk: [0,1,2,3].map(function(oi){return (document.getElementById('qq'+i+'_opt'+oi+'_uk')||{value:''}).value;}),
+      options_en: [0,1,2,3].map(function(oi){return (document.getElementById('qq'+i+'_opt'+oi+'_en')||{value:''}).value;}),
+      correct: correct,
+      sectionTitle: (document.getElementById('qq'+i+'_section')||{value:''}).value,
+    };
+  });
+
+  var data = {
+    title_uk: gv('les_title_uk'), title_en: gv('les_title_en'),
+    order: parseInt(gv('les_order'))||1,
+    sections: sections, quiz: quiz,
+    practice_task_uk: gv('prac_task_uk'), practice_task_en: gv('prac_task_en'),
+    practice_startCode: gv('prac_startCode'), practice_solution: gv('prac_solution'),
+  };
+
+  var lesRef = db.collection('modules').doc(selectedModule)
+    .collection('topics').doc(selectedTopic)
+    .collection('lessons').doc(lesId);
+
+  lesRef.set(data, {merge:true}).then(function() {
+    return db.collection('modules').doc(selectedModule).collection('topics').get();
+  }).then(function(tSnap) {
+    var promises = tSnap.docs.map(function(td) {
+      return db.collection('modules').doc(selectedModule)
+        .collection('topics').doc(td.id)
+        .collection('lessons').get();
+    });
+    return Promise.all(promises).then(function(results) {
+      var totalLessons = 0, totalProjects = 0;
+      tSnap.docs.forEach(function(td, idx) {
+        var topicData = td.data();
+        var lessonCount = results[idx].size;
+        totalLessons += lessonCount;
+        if (topicData.isProject) totalProjects += lessonCount;
+      });
+      return db.collection('modules').doc(selectedModule).update({
+        lessonCount: totalLessons, projectCount: totalProjects,
+      });
+    });
+  }).then(function() {
+    toast('✅','Урок збережено! Лічильники оновлено.'); closeModal(); showPage('lessons');
+  }).catch(function(e) { toast('❌',e.message); });
+}
+
+function deleteLesson(id) {
+  if (!confirm('Видалити урок?')) return;
+  db.collection('modules').doc(selectedModule).collection('topics').doc(selectedTopic)
+    .collection('lessons').doc(id).delete()
+    .then(function() { toast('✅','Видалено'); showPage('lessons'); })
+    .catch(function(e) { toast('❌',e.message); });
+}
+
+// ─── TAB SWITCH ───────────────────────────────────────────
+function switchTab(el, activeId) {
+  var modal = el.closest('.modal');
+  modal.querySelectorAll('.tab').forEach(function(t){t.classList.remove('active');});
+  el.classList.add('active');
+  ['ltab_info','ltab_content','ltab_quiz','ltab_practice'].forEach(function(tabId) {
+    var el2 = document.getElementById(tabId);
+    if (el2) el2.style.display = tabId===activeId ? 'block' : 'none';
+  });
+  if (activeId === 'ltab_content') updateLessonPreview();
+}
+
+// ─── UTILS ────────────────────────────────────────────────
+function gv(id) { var el=document.getElementById(id); return el ? el.value.trim() : ''; }
+function escHtml(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escAttr(s) { return String(s||'').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function noDbMsg() {
+  return '<div class="empty" style="margin-top:80px"><div class="empty-icon">🔥</div>' +
+    '<div class="empty-text" style="font-size:15px;margin-bottom:12px">Firebase не підключено</div>' +
+    '<button class="btn btn-primary" onclick="showPage(\'config\')">Підключити Firebase</button></div>';
+}
+</script>
+</body>
+</html>

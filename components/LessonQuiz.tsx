@@ -1,19 +1,16 @@
-import { useState, useRef, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
+  Image,
   Modal,
   ScrollView,
-  ActivityIndicator,
-  Image,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
-import { useTranslation } from 'react-i18next';
 import { QuizQuestion } from '../data/types';
-
-const OPENAI_KEY = 'd8a03ae499msh8e6f7d32dcc1359p1844cbjsn35f0cf7c7535';
-const OPENAI_URL = 'https://chatgpt-42.p.rapidapi.com/conversationgpt4-2';
+import { addToSRQueue } from '../database/db';
 
 interface LessonQuizProps {
   questions: QuizQuestion[];
@@ -27,6 +24,8 @@ interface LessonQuizProps {
   ) => void;
   alreadyCompleted?: boolean;
   onNavigateToSection?: (sectionTitle: string) => void;
+  topicId?: string;
+  userId?: number;
 }
 
 type ActiveQuestion = QuizQuestion & {
@@ -47,75 +46,28 @@ export type WeakSection = {
   retryStatus: RetryStatus;
 };
 
-async function rephraseQuestion(
+function getAdminRephrasedQuestion(
   original: QuizQuestion,
   language: string,
-): Promise<QuizQuestion> {
+): QuizQuestion {
   const isUk = language === 'uk' || language?.startsWith('uk');
+  const saved = isUk ? original.rephrased_uk : original.rephrased_en;
 
-  const prompt = isUk
-    ? `Перефразуй це тестове питання та його варіанти відповідей іншими словами, зберігаючи той самий зміст і правильну відповідь.
-Правильний індекс відповіді: ${original.correct}
-Питання: ${original.question}
-Варіанти: ${original.options.join(' | ')}
-
-Відповідай ТІЛЬКИ JSON без будь-яких пояснень і без markdown-блоків у такому форматі:
-{"question":"...", "options":["...","...","...","..."], "correct": ${original.correct}}`
-    : `Rephrase this quiz question and its answer options in different words, keeping the same meaning and correct answer.
-Correct answer index: ${original.correct}
-Question: ${original.question}
-Options: ${original.options.join(' | ')}
-
-Reply ONLY with JSON, no explanations, no markdown, in this format:
-{"question":"...", "options":["...","...","...","..."], "correct": ${original.correct}}`;
-
-  try {
-    const response = await fetch(OPENAI_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-rapidapi-host': 'chatgpt-42.p.rapidapi.com',
-        'x-rapidapi-key': OPENAI_KEY,
-      },
-      body: JSON.stringify({
-        messages: [{ role: 'user', content: prompt }],
-        system_prompt: '',
-        temperature: 0.7,
-        top_k: 5,
-        top_p: 0.9,
-        max_tokens: 300,
-        web_access: false,
-      }),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) return original;
-
-    const text =
-      data?.choices?.[0]?.message?.content ||
-      data?.result ||
-      data?.message ||
-      data?.response ||
-      data?.text ||
-      data?.output ||
-      data?.answer ||
-      (typeof data === 'string' ? data : '');
-
-    if (!text) return original;
-
-    const clean = text.replace(/```json|```/g, '').trim();
-    const parsed = JSON.parse(clean);
-
-    return {
-      ...original,
-      question: parsed.question ?? original.question,
-      options: parsed.options ?? original.options,
-      correct: parsed.correct ?? original.correct,
-    };
-  } catch {
+  if (
+    !saved ||
+    !saved.question ||
+    !Array.isArray(saved.options) ||
+    saved.options.length !== 4
+  ) {
     return original;
   }
+
+  return {
+    ...original,
+    question: saved.question,
+    options: saved.options,
+    correct: original.correct,
+  };
 }
 
 export default function LessonQuiz({
@@ -126,6 +78,8 @@ export default function LessonQuiz({
   onComplete,
   alreadyCompleted = false,
   onNavigateToSection,
+  topicId,
+  userId,
 }: LessonQuizProps) {
   const { t, i18n } = useTranslation();
 
@@ -144,6 +98,7 @@ export default function LessonQuiz({
       _retryCount: 0,
     })),
   );
+
   const queueRef = useRef<ActiveQuestion[]>(
     questions.map((q) => ({
       ...q,
@@ -151,6 +106,7 @@ export default function LessonQuiz({
       _retryCount: 0,
     })),
   );
+
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -160,9 +116,7 @@ export default function LessonQuiz({
 
   const [finished, setFinished] = useState(false);
   const [showAnalysis, setShowAnalysis] = useState(false);
-  const [rephrasing, setRephrasing] = useState(false);
 
-  // Стан кастомного Exit Modal
   const [showExitModal, setShowExitModal] = useState(false);
   const [exitIsPractice, setExitIsPractice] = useState(false);
 
@@ -200,12 +154,13 @@ export default function LessonQuiz({
   };
 
   const handleSelect = (index: number) => {
-    if (confirmed || rephrasing) return;
+    if (confirmed) return;
     setSelected(index);
   };
 
-  const handleConfirm = async () => {
-    if (selected === null || rephrasing) return;
+  const handleConfirm = () => {
+    if (selected === null) return;
+
     setConfirmed(true);
 
     const isCorrect = selected === current.correct;
@@ -235,6 +190,18 @@ export default function LessonQuiz({
               retryStatus: 'still_wrong',
             });
           }
+
+          // ── SR: помилився вдруге → зберігаємо в чергу повторень ──
+          if (topicId && userId) {
+            addToSRQueue(
+              userId,
+              topicId,
+              current.question,
+              current.options,
+              current.correct,
+              i18n.language,
+            );
+          }
         } else {
           const existing = weakSectionsMapRef.current.get(section);
           weakSectionsMapRef.current.set(section, {
@@ -246,9 +213,7 @@ export default function LessonQuiz({
       }
 
       if (!isRetryQuestion) {
-        setRephrasing(true);
-        const rephrased = await rephraseQuestion(current, i18n.language);
-        setRephrasing(false);
+        const rephrased = getAdminRephrasedQuestion(current, i18n.language);
 
         const retryQuestion: ActiveQuestion = {
           ...rephrased,
@@ -290,11 +255,13 @@ export default function LessonQuiz({
     weakSectionsMapRef.current = new Map();
     correctCount.current = 0;
     setWeakSections([]);
+
     const initial = questions.map((q) => ({
       ...q,
       _originalSection: q.sectionTitle ?? '',
       _retryCount: 0,
     }));
+
     queueRef.current = initial;
     setQueue(initial);
     setCurrentIndex(0);
@@ -302,16 +269,15 @@ export default function LessonQuiz({
     setConfirmed(false);
     setFinished(false);
     setShowAnalysis(false);
-    setRephrasing(false);
   };
 
-  // Замінено Alert.alert — відкриваємо кастомний оверлей всередині Modal
   const handleBackdropPress = () => {
     if (finished) {
       fireOnComplete();
       onClose();
       return;
     }
+
     setExitIsPractice(!!isRetakeRef.current);
     setShowExitModal(true);
   };
@@ -327,7 +293,7 @@ export default function LessonQuiz({
   };
 
   const getOptionStyle = (index: number) => {
-    if (!confirmed)
+    if (!confirmed) {
       return [
         styles.option,
         selected === index && {
@@ -335,18 +301,28 @@ export default function LessonQuiz({
           backgroundColor: color + '12',
         },
       ];
+    }
+
     if (index === current.correct) return [styles.option, styles.optionCorrect];
-    if (index === selected && index !== current.correct)
+
+    if (index === selected && index !== current.correct) {
       return [styles.option, styles.optionWrong];
+    }
+
     return styles.option;
   };
 
   const getOptionTextStyle = (index: number) => {
     if (!confirmed) return styles.optionText;
-    if (index === current.correct)
+
+    if (index === current.correct) {
       return [styles.optionText, styles.optionTextCorrect];
-    if (index === selected && index !== current.correct)
+    }
+
+    if (index === selected && index !== current.correct) {
       return [styles.optionText, styles.optionTextWrong];
+    }
+
     return styles.optionText;
   };
 
@@ -373,6 +349,7 @@ export default function LessonQuiz({
 
   const isLastInQueue = currentIndex === queueRef.current.length - 1;
   const isRetryPhase = (current?._retryCount ?? 0) > 0;
+
   const progressFill = isRetryPhase
     ? 100
     : confirmed
@@ -382,6 +359,7 @@ export default function LessonQuiz({
   const highPrioritySections = weakSections.filter(
     (ws) => ws.retryStatus === 'still_wrong',
   );
+
   const lowPrioritySections = weakSections.filter(
     (ws) => ws.retryStatus === 'fixed',
   );
@@ -496,6 +474,7 @@ export default function LessonQuiz({
                       {t('quiz_retake')}
                     </Text>
                   </TouchableOpacity>
+
                   <Text style={styles.retakeInfoText}>
                     {t('quiz_retake_info')}
                   </Text>
@@ -532,18 +511,10 @@ export default function LessonQuiz({
 
                 <Text style={styles.questionText}>{current.question}</Text>
 
-                {rephrasing && (
-                  <View style={styles.rephrasingRow}>
-                    <ActivityIndicator size="small" color={color} />
-                    <Text style={[styles.rephrasingText, { color }]}>
-                      {t('quiz_rephrasing')}
-                    </Text>
-                  </View>
-                )}
-
                 <View style={styles.options}>
                   {current.options.map((opt, i) => {
                     const iconType = getIconType(i);
+
                     return (
                       <TouchableOpacity
                         key={i}
@@ -567,7 +538,9 @@ export default function LessonQuiz({
                               {['A', 'B', 'C', 'D'][i]}
                             </Text>
                           </View>
+
                           <Text style={getOptionTextStyle(i)}>{opt}</Text>
+
                           {iconType === 'correct' && (
                             <Image
                               source={require('../assets/images/tick.png')}
@@ -575,6 +548,7 @@ export default function LessonQuiz({
                               resizeMode="contain"
                             />
                           )}
+
                           {iconType === 'wrong' && (
                             <Image
                               source={require('../assets/images/cross.png')}
@@ -600,7 +574,7 @@ export default function LessonQuiz({
                       ]}
                       onPress={handleConfirm}
                       activeOpacity={0.8}
-                      disabled={selected === null || rephrasing}
+                      disabled={selected === null}
                     >
                       <Text
                         style={[
@@ -616,15 +590,10 @@ export default function LessonQuiz({
                       style={[styles.actionBtn, { backgroundColor: color }]}
                       onPress={handleNext}
                       activeOpacity={0.8}
-                      disabled={rephrasing}
                     >
-                      {rephrasing ? (
-                        <ActivityIndicator color="#fff" />
-                      ) : (
-                        <Text style={[styles.actionBtnText, { color: '#fff' }]}>
-                          {isLastInQueue ? t('quiz_finish') : t('quiz_next')}
-                        </Text>
-                      )}
+                      <Text style={[styles.actionBtnText, { color: '#fff' }]}>
+                        {isLastInQueue ? t('quiz_finish') : t('quiz_next')}
+                      </Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -633,7 +602,6 @@ export default function LessonQuiz({
           </ScrollView>
         </View>
 
-        {/* Analysis Overlay */}
         {showAnalysis && (
           <View style={styles.analysisOverlay}>
             <ScrollView
@@ -665,6 +633,7 @@ export default function LessonQuiz({
                         {t('quiz_priority_high_hint')}
                       </Text>
                     </View>
+
                     {highPrioritySections.map((ws, i) => (
                       <View
                         key={`high-${i}`}
@@ -693,6 +662,7 @@ export default function LessonQuiz({
                         {t('quiz_priority_low_hint')}
                       </Text>
                     </View>
+
                     {lowPrioritySections.map((ws, i) => (
                       <View
                         key={`low-${i}`}
@@ -724,7 +694,6 @@ export default function LessonQuiz({
           </View>
         )}
 
-        {/* ─── Кастомний Exit Modal — оверлей всередині основного Modal ──── */}
         {showExitModal && (
           <View style={exitStyles.overlay}>
             <View style={exitStyles.card}>
@@ -944,13 +913,6 @@ const styles = StyleSheet.create({
     lineHeight: 26,
     marginBottom: 20,
   },
-  rephrasingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 12,
-  },
-  rephrasingText: { fontSize: 13, fontWeight: '500' },
   options: { gap: 10, marginBottom: 24 },
   option: {
     borderWidth: 1.5,

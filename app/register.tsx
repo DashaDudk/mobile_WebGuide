@@ -11,7 +11,9 @@ import {
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTranslation } from 'react-i18next';
-import db from '../database/db';
+import { collection, addDoc, query, where, getDocs } from 'firebase/firestore';
+import { firestore } from '../data/services/firebase';
+import sqliteDb from '../database/db';
 
 const { height } = Dimensions.get('window');
 
@@ -44,25 +46,51 @@ export default function RegisterScreen() {
       setError(t('passwords_not_match'));
       return;
     }
+
     if (password.length < 6) {
       setError(t('password_short'));
       return;
     }
 
+    const cleanEmail = email.toLowerCase().trim();
+    const cleanUsername = username.trim();
+
     try {
-      db.runSync(
-        `INSERT INTO users (username, email, password) VALUES (?, ?, ?)`,
-        [username.trim(), email.toLowerCase().trim(), password],
+      // 1. Перевірити чи email вже є у Firestore
+      const q = query(
+        collection(firestore, 'users'),
+        where('email', '==', cleanEmail),
+      );
+      const existing = await getDocs(q);
+      if (!existing.empty) {
+        setError(t('email_exists'));
+        return;
+      }
+
+      // 2. Зберегти у Firestore (хмара — доступно з будь-якого пристрою)
+      await addDoc(collection(firestore, 'users'), {
+        username: cleanUsername,
+        email: cleanEmail,
+        password,
+        created_at: new Date().toISOString(),
+      });
+
+      // 3. Зберегти у SQLite (локально — для швидкого доступу без мережі)
+      sqliteDb.runSync(
+        `INSERT OR IGNORE INTO users (username, email, password) VALUES (?, ?, ?)`,
+        [cleanUsername, cleanEmail, password],
       );
 
-      const user = db.getFirstSync(`SELECT * FROM users WHERE email = ?`, [
-        email.toLowerCase().trim(),
-      ]);
+      const user = sqliteDb.getFirstSync(
+        `SELECT * FROM users WHERE email = ?`,
+        [cleanEmail],
+      );
 
       await AsyncStorage.setItem('user', JSON.stringify(user));
       await AsyncStorage.removeItem('lastRoute');
       router.replace('/(tabs)/home');
-    } catch {
+    } catch (e) {
+      console.error('❌ [Register]:', e);
       setError(t('email_exists'));
     }
   };
@@ -106,8 +134,8 @@ export default function RegisterScreen() {
               placeholder={t('enter_name')}
               placeholderTextColor="#9CA3AF"
               value={username}
-              onChangeText={(t) => {
-                setUsername(t);
+              onChangeText={(v) => {
+                setUsername(v);
                 setError('');
               }}
             />
@@ -120,8 +148,8 @@ export default function RegisterScreen() {
               placeholder="email@gmail.com"
               placeholderTextColor="#9CA3AF"
               value={email}
-              onChangeText={(t) => {
-                setEmail(t);
+              onChangeText={(v) => {
+                setEmail(v);
                 setError('');
               }}
               keyboardType="email-address"
@@ -137,8 +165,8 @@ export default function RegisterScreen() {
                 placeholder="••••••••"
                 placeholderTextColor="#9CA3AF"
                 value={password}
-                onChangeText={(t) => {
-                  setPassword(t);
+                onChangeText={(v) => {
+                  setPassword(v);
                   setError('');
                 }}
                 secureTextEntry={!showPassword}
@@ -164,8 +192,8 @@ export default function RegisterScreen() {
                 placeholder="••••••••"
                 placeholderTextColor="#9CA3AF"
                 value={confirmPassword}
-                onChangeText={(t) => {
-                  setConfirmPassword(t);
+                onChangeText={(v) => {
+                  setConfirmPassword(v);
                   setError('');
                 }}
                 secureTextEntry={!showConfirm}

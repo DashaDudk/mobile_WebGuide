@@ -67,6 +67,7 @@ export type FireTopic = {
 
 export type FireModule = {
   id: string;
+  key?: string;
   title_uk: string;
   title_en: string;
   subtitle_uk?: string;
@@ -76,13 +77,23 @@ export type FireModule = {
   color: string;
   bgLight?: string;
   icon?: string;
-  imageUrl?: string; // Змінено: тепер тут буде посилання на завантажене фото з адмінки
+  imageUrl?: string;
   order: number;
   level: string;
   level_uk?: string;
   level_en?: string;
+
+  // lessonCount = кількість уроків
   lessonCount: number;
+
+  // topicCount = кількість тем
+  topicCount?: number;
+
+  // projectCount = кількість міні-проєктів
   projectCount?: number;
+
+  // levelColor = колір бейджа рівня з адмінки
+  levelColor?: string;
 };
 
 export async function getModules(): Promise<FireModule[]> {
@@ -94,7 +105,9 @@ export async function getModules(): Promise<FireModule[]> {
 export async function getModule(moduleId: string): Promise<FireModule | null> {
   const ref = doc(db, 'modules', moduleId);
   const snap = await getDoc(ref);
+
   if (!snap.exists()) return null;
+
   return { id: snap.id, ...snap.data() } as FireModule;
 }
 
@@ -103,7 +116,9 @@ export async function getTopics(moduleId: string): Promise<FireTopic[]> {
     collection(db, 'modules', moduleId, 'topics'),
     orderBy('order'),
   );
+
   const snap = await getDocs(q);
+
   return snap.docs.map((d) => ({ id: d.id, ...d.data() })) as FireTopic[];
 }
 
@@ -115,7 +130,9 @@ export async function getLessonsForTopic(
     collection(db, 'modules', moduleId, 'topics', topicId, 'lessons'),
     orderBy('order'),
   );
+
   const snap = await getDocs(q);
+
   return snap.docs.map((d) => ({ id: d.id, ...d.data() })) as FireLesson[];
 }
 
@@ -133,8 +150,11 @@ export async function getLesson(
     'lessons',
     lessonId,
   );
+
   const snap = await getDoc(ref);
+
   if (!snap.exists()) return null;
+
   return { id: snap.id, ...snap.data() } as FireLesson;
 }
 
@@ -144,6 +164,8 @@ export async function getTopic(
 ): Promise<FireTopic | null> {
   const ref = doc(db, 'modules', moduleId, 'topics', topicId);
   const snap = await getDoc(ref);
+
   if (!snap.exists()) return null;
+
   return { id: snap.id, ...snap.data() } as FireTopic;
 }

@@ -11,7 +11,9 @@ import {
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTranslation } from 'react-i18next';
-import db from '../database/db';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { firestore } from '../data/services/firebase';
+import sqliteDb from '../database/db';
 
 const { height } = Dimensions.get('window');
 
@@ -37,16 +39,54 @@ export default function LoginScreen() {
       return;
     }
 
-    const user = db.getFirstSync(
-      `SELECT * FROM users WHERE email = ? AND password = ?`,
-      [email.toLowerCase().trim(), password],
-    );
+    const cleanEmail = email.toLowerCase().trim();
 
-    if (user) {
-      await AsyncStorage.setItem('user', JSON.stringify(user));
-      await AsyncStorage.removeItem('lastRoute');
-      router.replace('/(tabs)/home');
-    } else {
+    try {
+      // 1. Спробувати знайти локально в SQLite (швидко, без мережі)
+      let user = sqliteDb.getFirstSync(
+        `SELECT * FROM users WHERE email = ? AND password = ?`,
+        [cleanEmail, password],
+      );
+
+      // 2. Якщо локально нема — шукати у Firestore (після wipe / інший пристрій)
+      if (!user) {
+        const q = query(
+          collection(firestore, 'users'),
+          where('email', '==', cleanEmail),
+          where('password', '==', password),
+        );
+        const snap = await getDocs(q);
+
+        if (!snap.empty) {
+          const firestoreUser = snap.docs[0].data();
+
+          // 3. Зберегти локально щоб наступного разу не звертатись до мережі
+          sqliteDb.runSync(
+            `INSERT OR IGNORE INTO users (username, email, password, created_at) VALUES (?, ?, ?, ?)`,
+            [
+              firestoreUser.username,
+              firestoreUser.email,
+              firestoreUser.password,
+              firestoreUser.created_at,
+            ],
+          );
+
+          user = sqliteDb.getFirstSync(
+            `SELECT * FROM users WHERE email = ?`,
+            [cleanEmail],
+          );
+        }
+      }
+
+      if (user) {
+        await AsyncStorage.setItem('user', JSON.stringify(user));
+        await AsyncStorage.removeItem('lastRoute');
+        router.replace('/(tabs)/home');
+      } else {
+        setError(t('wrong_credentials'));
+      }
+    } catch (e) {
+      console.error('❌ [Login]:', e);
       setError(t('wrong_credentials'));
     }
   };

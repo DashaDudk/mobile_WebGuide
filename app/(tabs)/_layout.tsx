@@ -1,17 +1,21 @@
-import { useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Tabs, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
+  AppState,
+  AppStateStatus,
   Image,
   Modal,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getSRPendingCount } from '../../database/db';
+import SRReviewModal, { SR_SNOOZE_KEY } from '../../components/SRReviewModal';
 
 const BAR_PADDING_H = 16;
 const BG = '#F5F5FF';
@@ -23,8 +27,7 @@ const TAB_ITEMS = [
   { name: 'profile', icon: require('../../assets/images/user.png') },
 ];
 
-// Ці скріни показують tab bar, але без іконки в ньому
-const HIDDEN_FROM_BAR = ['modules', 'modules/[id]', 'topic/[id]'];
+const HIDDEN_FROM_BAR = ['modules', 'modules/[id]'];
 
 function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
@@ -119,6 +122,66 @@ export default function TabsLayout() {
   const router = useRouter();
   const [showLogout, setShowLogout] = useState(false);
 
+  // ── SR Modal state ────────────────────────────────────────────────────────
+  const [showSRModal, setShowSRModal] = useState(false);
+  const [srUserId, setSRUserId] = useState<number | null>(null);
+  const appState = useRef<AppStateStatus>(AppState.currentState);
+
+  /**
+   * Перевіряємо чи є питання для повторення:
+   * 1. Користувач залогінений
+   * 2. Сьогодні ще не натискав "Пізніше"
+   * 3. Є питання з nextReviewAt <= сьогодні
+   */
+  const checkSRQueue = async () => {
+    try {
+      const userData = await AsyncStorage.getItem('user');
+      if (!userData) return;
+
+      const u = JSON.parse(userData);
+
+      // Перевіряємо snooze (натискав "Пізніше" сьогодні?)
+      const snoozeDate = await AsyncStorage.getItem(SR_SNOOZE_KEY);
+      const today = new Date().toISOString().slice(0, 10);
+      if (snoozeDate === today) return;
+
+      const count = getSRPendingCount(u.id);
+      if (count > 0) {
+        setSRUserId(u.id);
+        setShowSRModal(true);
+      }
+    } catch (e) {
+      console.error('[SR] Помилка перевірки черги:', e);
+    }
+  };
+
+  // Перевірка при першому монтуванні та при поверненні в додаток
+  useEffect(() => {
+    // Невелика затримка щоб додаток встиг повністю завантажитись
+    const timer = setTimeout(() => {
+      checkSRQueue();
+    }, 1500);
+
+    const subscription = AppState.addEventListener(
+      'change',
+      (nextState: AppStateStatus) => {
+        if (
+          appState.current.match(/inactive|background/) &&
+          nextState === 'active'
+        ) {
+          checkSRQueue();
+        }
+        appState.current = nextState;
+      },
+    );
+
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
+  }, []);
+  // ─────────────────────────────────────────────────────────────────────────
+
   const handleLogout = async () => {
     await AsyncStorage.removeItem('user');
     setShowLogout(false);
@@ -132,6 +195,16 @@ export default function TabsLayout() {
         onCancel={() => setShowLogout(false)}
         onConfirm={handleLogout}
       />
+
+      {/* SR Modal — показується при відкритті якщо є питання для повторення */}
+      {srUserId !== null && (
+        <SRReviewModal
+          userId={srUserId}
+          visible={showSRModal}
+          onClose={() => setShowSRModal(false)}
+        />
+      )}
+
       <Tabs
         tabBar={(props) => <CustomTabBar {...props} />}
         screenOptions={{
@@ -152,7 +225,6 @@ export default function TabsLayout() {
         <Tabs.Screen name="profile" />
         <Tabs.Screen name="modules" options={{ href: null }} />
         <Tabs.Screen name="modules/[id]" options={{ href: null }} />
-        <Tabs.Screen name="topic/[id]" options={{ href: null }} />
       </Tabs>
     </>
   );

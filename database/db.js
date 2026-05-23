@@ -84,6 +84,20 @@ export const initDatabase = () => {
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
 
+    CREATE TABLE IF NOT EXISTS quiz_sr_queue (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      topic_id TEXT NOT NULL,
+      question_text TEXT NOT NULL,
+      options TEXT NOT NULL,
+      correct_index INTEGER NOT NULL,
+      language TEXT NOT NULL DEFAULT 'uk',
+      fails_during_sr INTEGER DEFAULT 0,
+      next_review_at TEXT NOT NULL,
+      added_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+
     CREATE VIRTUAL TABLE IF NOT EXISTS search_index
     USING fts5(
       item_id,
@@ -139,6 +153,7 @@ export const resetProgress = (userId) => {
   db.runSync(`DELETE FROM quiz_weak_sections WHERE user_id = ?`, [userId]);
   db.runSync(`DELETE FROM flashcards WHERE user_id = ?`, [userId]);
   db.runSync(`DELETE FROM learning_activity WHERE user_id = ?`, [userId]);
+  db.runSync(`DELETE FROM quiz_sr_queue WHERE user_id = ?`, [userId]);
 };
 
 // ─── NOTES ───────────────────────────────────────────────────────────────────
@@ -322,6 +337,75 @@ export const getAllFeedback = () => {
      LEFT JOIN users u ON f.user_id = u.id
      ORDER BY f.created_at DESC`,
   );
+};
+
+// ─── SR QUEUE ─────────────────────────────────────────────────────────────────
+
+export const addToSRQueue = (userId, topicId, questionText, options, correctIndex, language) => {
+  console.log('[SR] addToSRQueue викликано:', { userId, topicId, question: questionText?.slice(0, 30) });
+
+  const existing = db.getFirstSync(
+    `SELECT id FROM quiz_sr_queue WHERE user_id = ? AND question_text = ?`,
+    [userId, questionText],
+  );
+  if (existing) {
+    console.log('[SR] питання вже є в черзі, пропускаємо');
+    return;
+  }
+
+  const nextReviewAt = new Date().toISOString().slice(0, 10);
+
+  db.runSync(
+    `INSERT INTO quiz_sr_queue
+       (user_id, topic_id, question_text, options, correct_index, language, fails_during_sr, next_review_at)
+     VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
+    [userId, topicId, questionText, JSON.stringify(options), correctIndex, language, nextReviewAt],
+  );
+  console.log('[SR] питання збережено в чергу ✓');
+};
+
+export const getSRDueItems = (userId) => {
+  const today = new Date().toISOString().slice(0, 10);
+  return db.getAllSync(
+    `SELECT * FROM quiz_sr_queue
+     WHERE user_id = ? AND next_review_at <= ?
+     ORDER BY next_review_at ASC`,
+    [userId, today],
+  );
+};
+
+export const updateSRItem = (id, isCorrect) => {
+  if (isCorrect) {
+    db.runSync(`DELETE FROM quiz_sr_queue WHERE id = ?`, [id]);
+    return;
+  }
+
+  const item = db.getFirstSync(
+    `SELECT fails_during_sr FROM quiz_sr_queue WHERE id = ?`,
+    [id],
+  );
+  const newFails = (item?.fails_during_sr ?? 0) + 1;
+
+  const intervalDays = [1, 3, 7, 14, 30];
+  const daysToAdd = intervalDays[Math.min(newFails, intervalDays.length - 1)];
+
+  const next = new Date();
+  next.setDate(next.getDate() + daysToAdd);
+  const nextReviewAt = next.toISOString().slice(0, 10);
+
+  db.runSync(
+    `UPDATE quiz_sr_queue SET fails_during_sr = ?, next_review_at = ? WHERE id = ?`,
+    [newFails, nextReviewAt, id],
+  );
+};
+
+export const getSRPendingCount = (userId) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const result = db.getFirstSync(
+    `SELECT COUNT(*) as count FROM quiz_sr_queue WHERE user_id = ? AND next_review_at <= ?`,
+    [userId, today],
+  );
+  return result?.count ?? 0;
 };
 
 export default db;

@@ -6,7 +6,6 @@ import { initDatabase } from '../database/db';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initI18n } from '../i18n';
 
-// Прибираємо deprecated warnings від @react-native-firebase
 if (__DEV__) {
   const originalWarn = console.warn;
   console.warn = (...args: any[]) => {

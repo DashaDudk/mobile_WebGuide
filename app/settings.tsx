@@ -1,18 +1,18 @@
-import { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Image,
-  ScrollView,
-  Modal,
-} from 'react-native';
-import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import i18nInstance from '../i18n';
+import {
+  Image,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import db from '../database/db';
+import i18nInstance from '../i18n';
 
 type SettingsItem = {
   icon: any;
@@ -54,7 +54,13 @@ export default function SettingsScreen() {
       db.runSync(`DELETE FROM quiz_weak_sections WHERE user_id = ?`, [user.id]);
       db.runSync(`DELETE FROM flashcards WHERE user_id = ?`, [user.id]);
       db.runSync(`DELETE FROM learning_activity WHERE user_id = ?`, [user.id]);
+      db.runSync(`DELETE FROM notes WHERE user_id = ?`, [user.id]); // ← додай цей рядок
     }
+    // скидаємо прогрес усіх міні-ігор
+    await AsyncStorage.removeItem('control_the_city_completed');
+    await AsyncStorage.removeItem('style_city_completed_levels');
+    await AsyncStorage.removeItem('dom_metro_completed_routes');
+
     setShowResetModal(false);
     setShowSuccessModal(true);
   };

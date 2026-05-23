@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 20,
-    paddingBottom: 100,
+    paddingBottom: 32,
     gap: 16,
   },
   emailCard: {

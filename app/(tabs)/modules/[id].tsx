@@ -14,7 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import db from '../../../database/db';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import {
   FireLesson,
   FireModule,
@@ -24,6 +24,7 @@ import {
   getTopics,
   loc,
 } from '../../../data/services/firebaseService';
+import db from '../../../database/db';
 
 const DEFAULT_IMAGE = require('../../../assets/images/modules.png');
 const DEFAULT_COLOR = '#7c6ef5';
@@ -84,7 +85,32 @@ function highlight(text: string, query: string) {
   ];
 }
 
+function hexToRgba(hex: string | undefined, alpha: number) {
+  const clean = String(hex || '')
+    .replace('#', '')
+    .trim();
+
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) {
+    return `rgba(124, 110, 245, ${alpha})`;
+  }
+
+  const r = parseInt(clean.substring(0, 2), 16);
+  const g = parseInt(clean.substring(2, 4), 16);
+  const b = parseInt(clean.substring(4, 6), 16);
+
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 const GUEST_PROGRESS_KEY = 'guest_visited_first_lesson';
+
+function SearchIcon() {
+  return (
+    <View style={styles.searchIconWrap}>
+      <View style={styles.searchIconCircle} />
+      <View style={styles.searchIconHandle} />
+    </View>
+  );
+}
 
 export default function ModuleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -109,9 +135,10 @@ export default function ModuleScreen() {
 
   const uiColor = moduleData?.color ?? DEFAULT_COLOR;
   const uiBgLight = moduleData?.bgLight ?? DEFAULT_BG_LIGHT;
-  
-  // ОСЬ ГОЛОВНА ЗМІНА: беремо imageUrl з бази, якщо його немає - ставимо стандартну картинку
-  const uiImage = moduleData?.imageUrl ? { uri: moduleData.imageUrl } : DEFAULT_IMAGE;
+
+  const uiImage = moduleData?.imageUrl
+    ? { uri: moduleData.imageUrl }
+    : DEFAULT_IMAGE;
 
   const firstLessonId = (lessonsByTopic[topics[0]?.id] ?? [])[0]?.id ?? null;
 
@@ -228,24 +255,6 @@ export default function ModuleScreen() {
     return 'not_started';
   };
 
-  const totalTopics = topics.length;
-
-  const completedTopicsCount = isGuest
-    ? 0
-    : topics.filter((topic) => {
-        const allIds = (lessonsByTopic[topic.id] ?? []).map((l) => l.id);
-
-        return (
-          allIds.length > 0 &&
-          allIds.every((lid) => completedLessonIds.includes(lid))
-        );
-      }).length;
-
-  const progressPercent =
-    totalTopics > 0
-      ? Math.round((completedTopicsCount / totalTopics) * 100)
-      : 0;
-
   const totalLessonsCount = Object.values(lessonsByTopic).reduce(
     (acc, ls) => acc + ls.length,
     0,
@@ -258,6 +267,14 @@ export default function ModuleScreen() {
           acc + ls.filter((l) => completedLessonIds.includes(l.id)).length,
         0,
       );
+
+  const lessonProgressPercent =
+    totalLessonsCount > 0
+      ? Math.min(
+          100,
+          Math.round((completedLessonsCount / totalLessonsCount) * 100),
+        )
+      : 0;
 
   const handleLessonPress = async (lessonId: string, topicId: string) => {
     if (isGuest) {
@@ -277,7 +294,7 @@ export default function ModuleScreen() {
         }
 
         router.push(
-          `/(tabs)/topic/${lessonId}?moduleId=${id}&topicId=${topicId}` as any,
+          `/topic/${lessonId}?moduleId=${id}&topicId=${topicId}` as any,
         );
       } else {
         setShowAuthModal(true);
@@ -286,20 +303,22 @@ export default function ModuleScreen() {
       return;
     }
 
-    router.push(
-      `/(tabs)/topic/${lessonId}?moduleId=${id}&topicId=${topicId}` as any,
-    );
+    router.push(`/topic/${lessonId}?moduleId=${id}&topicId=${topicId}` as any);
   };
 
   const handleGoToTopicPress = async (topic: FireTopic) => {
+    const lessons = lessonsByTopic[topic.id] ?? [];
     const isFirstTopic = topic.id === topics[0]?.id;
+
+    if (lessons.length === 0) return;
 
     if (isGuest) {
       if (isFirstTopic) {
-        const lessons = lessonsByTopic[topic.id] ?? [];
-        const lessonId = lessons[0]?.id;
+        const firstLesson = lessons[0];
 
-        if (lessonId) await handleLessonPress(lessonId, topic.id);
+        if (firstLesson) {
+          await handleLessonPress(firstLesson.id, topic.id);
+        }
       } else {
         setShowAuthModal(true);
       }
@@ -307,14 +326,17 @@ export default function ModuleScreen() {
       return;
     }
 
-    const lessons = lessonsByTopic[topic.id] ?? [];
+    const completedIds = new Set(completedLessonIds);
+
     const firstLesson = lessons[0];
 
-    if (firstLesson) {
-      router.push(
-        `/(tabs)/topic/${firstLesson.id}?moduleId=${id}&topicId=${topic.id}` as any,
-      );
-    }
+    const nextLesson = lessons.find((lesson) => !completedIds.has(lesson.id));
+
+    const targetLesson = nextLesson ?? firstLesson;
+
+    router.push(
+      `/topic/${targetLesson.id}?moduleId=${id}&topicId=${topic.id}` as any,
+    );
   };
 
   const handleSearchResultPress = (item: SearchIndexItem) => {
@@ -379,7 +401,7 @@ export default function ModuleScreen() {
         </TouchableOpacity>
 
         <View style={styles.searchBox}>
-          <Text style={styles.searchIconText}>🔍</Text>
+          <SearchIcon />
 
           <TextInput
             style={styles.searchInput}
@@ -404,9 +426,28 @@ export default function ModuleScreen() {
         keyboardShouldPersistTaps="handled"
       >
         {!isSearchActive && (
-          <View style={[styles.moduleCard, { backgroundColor: uiColor }]}>
-            <View style={styles.moduleCardCircle1} />
-            <View style={styles.moduleCardCircle2} />
+          <View
+            style={[
+              styles.moduleCard,
+              {
+                backgroundColor: uiBgLight,
+                borderColor: hexToRgba(uiColor, 0.16),
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.moduleCardCircle1,
+                { backgroundColor: hexToRgba(uiColor, 0.12) },
+              ]}
+            />
+
+            <View
+              style={[
+                styles.moduleCardCircle2,
+                { backgroundColor: hexToRgba(uiColor, 0.08) },
+              ]}
+            />
 
             <View style={styles.moduleCardRow}>
               <Image
@@ -416,7 +457,7 @@ export default function ModuleScreen() {
               />
 
               <View style={styles.moduleCardText}>
-                <Text style={styles.moduleTitle}>
+                <Text style={[styles.moduleTitle, { color: uiColor }]}>
                   {moduleData
                     ? loc(moduleData, 'title') || id?.toString().toUpperCase()
                     : id?.toString().toUpperCase()}
@@ -429,14 +470,13 @@ export default function ModuleScreen() {
                 <View
                   style={[
                     styles.progressFill,
-                    { width: isGuest ? '0%' : `${progressPercent}%` },
+                    {
+                      width: isGuest ? '0%' : `${lessonProgressPercent}%`,
+                      backgroundColor: uiColor,
+                    },
                   ]}
                 />
               </View>
-
-              <Text style={styles.progressPercent}>
-                {isGuest ? '—' : `${progressPercent}%`}
-              </Text>
             </View>
 
             <Text style={styles.progressLabel}>
@@ -600,6 +640,188 @@ export default function ModuleScreen() {
           </>
         ) : (
           <>
+            {/* ── КНОПКА ГРИ — тільки для HTML-модуля ── */}
+            {id === 'html' && (
+              <TouchableOpacity
+                style={[
+                  styles.gameBtn,
+                  {
+                    borderColor: uiColor + '40',
+                    backgroundColor: uiColor + '08',
+                  },
+                ]}
+                onPress={() =>
+                  router.push(`/games/dom-builder?moduleId=${id}` as any)
+                }
+                activeOpacity={0.85}
+              >
+                <View
+                  style={[
+                    styles.gameBtnIcon,
+                    { backgroundColor: uiColor + '18' },
+                  ]}
+                >
+                  <Svg width={26} height={26} viewBox="0 0 32 32">
+                    <Circle
+                      cx="16"
+                      cy="5"
+                      r="4"
+                      fill="none"
+                      stroke={uiColor}
+                      strokeWidth={2.2}
+                    />
+                    <Circle
+                      cx="6"
+                      cy="24"
+                      r="4"
+                      fill="none"
+                      stroke={uiColor}
+                      strokeWidth={2.2}
+                    />
+                    <Circle
+                      cx="26"
+                      cy="24"
+                      r="4"
+                      fill="none"
+                      stroke={uiColor}
+                      strokeWidth={2.2}
+                    />
+                    <Path
+                      d="M16 9 L6 20M16 9 L26 20"
+                      stroke={uiColor}
+                      strokeWidth={2.2}
+                      strokeLinecap="round"
+                      fill="none"
+                    />
+                  </Svg>
+                </View>
+                <View style={styles.gameBtnTextWrap}>
+                  <Text style={[styles.gameBtnTitle, { color: uiColor }]}>
+                    {t('game_tag_sorter_title')}
+                  </Text>
+                  <Text style={styles.gameBtnSub}>
+                    {t('game_tag_sorter_desc')}
+                  </Text>
+                </View>
+                <Text style={[styles.gameBtnArrow, { color: uiColor }]}>▶</Text>
+              </TouchableOpacity>
+            )}
+
+            {/* ── КНОПКА ГРИ — тільки для CSS-модуля ── */}
+            {id === 'css' && (
+              <TouchableOpacity
+                style={[
+                  styles.gameBtn,
+                  {
+                    borderColor: uiColor + '40',
+                    backgroundColor: uiColor + '08',
+                  },
+                ]}
+                onPress={() =>
+                  router.push(`/games/style-city?moduleId=${id}` as any)
+                }
+                activeOpacity={0.85}
+              >
+                <View
+                  style={[
+                    styles.gameBtnIcon,
+                    { backgroundColor: uiColor + '18' },
+                  ]}
+                >
+                  <Svg width={26} height={26} viewBox="0 0 32 32">
+                    <Path
+                      d="M4 6h24l-2 18-10 3-10-3L4 6z"
+                      fill="none"
+                      stroke={uiColor}
+                      strokeWidth={2.2}
+                      strokeLinejoin="round"
+                    />
+                    <Path
+                      d="M10 12h12M11 17h10M13 22h6"
+                      stroke={uiColor}
+                      strokeWidth={2.2}
+                      strokeLinecap="round"
+                    />
+                  </Svg>
+                </View>
+                <View style={styles.gameBtnTextWrap}>
+                  <Text style={[styles.gameBtnTitle, { color: uiColor }]}>
+                    Style the City
+                  </Text>
+                  <Text style={styles.gameBtnSub}>
+                    Оживи місто за допомогою CSS
+                  </Text>
+                </View>
+                <Text style={[styles.gameBtnArrow, { color: uiColor }]}>▶</Text>
+              </TouchableOpacity>
+            )}
+
+            {/* ── КНОПКА ГРИ — тільки для JS-модуля ── */}
+            {id === 'js' && (
+              <TouchableOpacity
+                style={[
+                  styles.gameBtn,
+                  {
+                    borderColor: uiColor + '40',
+                    backgroundColor: uiColor + '08',
+                  },
+                ]}
+                onPress={() =>
+                  router.push(`/games/control-the-city?moduleId=${id}` as any)
+                }
+                activeOpacity={0.85}
+              >
+                <View
+                  style={[
+                    styles.gameBtnIcon,
+                    { backgroundColor: uiColor + '18' },
+                  ]}
+                >
+                  <Svg width={26} height={26} viewBox="0 0 32 32">
+                    <Rect
+                      x="4"
+                      y="14"
+                      width="7"
+                      height="14"
+                      rx="1.5"
+                      fill="none"
+                      stroke={uiColor}
+                      strokeWidth={2}
+                    />
+                    <Rect
+                      x="12.5"
+                      y="8"
+                      width="7"
+                      height="20"
+                      rx="1.5"
+                      fill="none"
+                      stroke={uiColor}
+                      strokeWidth={2}
+                    />
+                    <Rect
+                      x="21"
+                      y="11"
+                      width="7"
+                      height="17"
+                      rx="1.5"
+                      fill="none"
+                      stroke={uiColor}
+                      strokeWidth={2}
+                    />
+                  </Svg>
+                </View>
+                <View style={styles.gameBtnTextWrap}>
+                  <Text style={[styles.gameBtnTitle, { color: uiColor }]}>
+                    Control the City
+                  </Text>
+                  <Text style={styles.gameBtnSub}>
+                    Оживи місто за допомогою JavaScript
+                  </Text>
+                </View>
+                <Text style={[styles.gameBtnArrow, { color: uiColor }]}>▶</Text>
+              </TouchableOpacity>
+            )}
+
             <Text style={styles.sectionTitle}>{t('module_topics')}</Text>
 
             {topics.map((topic, index) => {
@@ -620,6 +842,10 @@ export default function ModuleScreen() {
                   <TouchableOpacity
                     style={[
                       styles.topicCard,
+                      {
+                        backgroundColor: '#FFFFFF',
+                        borderColor: uiColor + '18',
+                      },
                       status === 'completed' && styles.topicCardCompleted,
                       (status === 'in_progress' || guestFirstTopicActive) && [
                         styles.topicCardInProgress,
@@ -732,7 +958,7 @@ export default function ModuleScreen() {
                       style={[
                         styles.lessonsContainer,
                         {
-                          backgroundColor: uiBgLight,
+                          backgroundColor: '#FFFFFF',
                           borderColor: uiColor + '25',
                         },
                       ]}
@@ -879,8 +1105,6 @@ export default function ModuleScreen() {
             })}
           </>
         )}
-
-        <View style={{ height: 40 }} />
       </ScrollView>
 
       <Modal visible={showAuthModal} transparent animationType="fade">
@@ -927,6 +1151,7 @@ export default function ModuleScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F5FF' },
+
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -940,13 +1165,16 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.06,
     shadowRadius: 4,
   },
+
   backBtn: {
     width: 36,
     height: 36,
     justifyContent: 'center',
     alignItems: 'center',
   },
+
   backIcon: { width: 22, height: 22, tintColor: '#0F141E' },
+
   searchBox: {
     flex: 1,
     flexDirection: 'row',
@@ -957,9 +1185,40 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     gap: 8,
   },
-  searchIconText: { fontSize: 14 },
+
+  searchIconWrap: {
+    width: 16,
+    height: 16,
+    position: 'relative',
+    marginRight: 2,
+  },
+
+  searchIconCircle: {
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    borderWidth: 1.7,
+    borderColor: '#9CA3AF',
+    position: 'absolute',
+    top: 1,
+    left: 1,
+  },
+
+  searchIconHandle: {
+    width: 7,
+    height: 1.7,
+    borderRadius: 2,
+    backgroundColor: '#9CA3AF',
+    position: 'absolute',
+    right: 0,
+    bottom: 1,
+    transform: [{ rotate: '45deg' }],
+  },
+
   searchInput: { flex: 1, fontSize: 14, color: '#0F141E', padding: 0 },
+
   clearBtn: { color: '#9CA3AF', fontSize: 14 },
+
   searchResultsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -968,7 +1227,9 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     gap: 8,
   },
+
   searchResultsTitle: { fontSize: 15, fontWeight: '700', color: '#0F141E' },
+
   searchResultsCount: {
     fontSize: 13,
     fontWeight: '600',
@@ -978,19 +1239,24 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 20,
   },
+
   searchEmpty: {
     alignItems: 'center',
     paddingVertical: 60,
     paddingHorizontal: 32,
   },
+
   searchEmptyIcon: { fontSize: 40, marginBottom: 12 },
+
   searchEmptyText: {
     fontSize: 16,
     fontWeight: '600',
     color: '#374151',
     marginBottom: 6,
   },
+
   searchEmptyHint: { fontSize: 13, color: '#9CA3AF', textAlign: 'center' },
+
   searchResultCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1006,14 +1272,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'transparent',
   },
+
   searchResultCompleted: { backgroundColor: '#F0FFF4', borderColor: '#C6F6D5' },
+
   searchResultLocked: { opacity: 0.7 },
+
   searchResultLeft: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
+
   searchResultBadge: {
     width: 36,
     height: 36,
@@ -1021,31 +1291,42 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+
   searchResultBadgeText: { fontSize: 14, color: '#FFFFFF', fontWeight: '700' },
+
   searchResultLockIcon: { width: 16, height: 16, opacity: 0.5 },
+
   searchResultContent: { flex: 1 },
+
   searchResultType: {
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.5,
     marginBottom: 2,
   },
+
   searchResultTitle: {
     fontSize: 13,
     fontWeight: '600',
     color: '#0F141E',
     lineHeight: 18,
   },
+
   searchResultSubtitle: {
     fontSize: 11,
     color: '#6B7280',
     marginTop: 2,
     lineHeight: 16,
   },
+
   searchResultHighlight: { backgroundColor: '#FFF3CD', color: '#92400E' },
+
   searchResultArrow: { fontSize: 22, color: '#9CA3AF', marginLeft: 4 },
+
   scroll: { flex: 1 },
-  scrollContent: { paddingBottom: 20 },
+
+  scrollContent: { paddingBottom: 6 },
+
   moduleCard: {
     marginHorizontal: 16,
     marginTop: 16,
@@ -1053,61 +1334,63 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 20,
     overflow: 'hidden',
+    borderWidth: 1,
   },
+
   moduleCardCircle1: {
     position: 'absolute',
     width: 180,
     height: 180,
     borderRadius: 90,
-    backgroundColor: 'rgba(255,255,255,0.1)',
     top: -50,
     right: -30,
   },
+
   moduleCardCircle2: {
     position: 'absolute',
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: 'rgba(255,255,255,0.07)',
     bottom: -20,
     left: 20,
   },
+
   moduleCardRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 14,
     marginBottom: 16,
   },
-  moduleIcon: { width: 38, height: 38, tintColor: '#FFFFFF', marginTop: 2 },
+
+  moduleIcon: { width: 44, height: 44, marginTop: 2 },
+
   moduleCardText: { flex: 1 },
+
   moduleTitle: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#FFFFFF',
     marginBottom: 4,
   },
+
   progressRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     marginBottom: 6,
   },
+
   progressBg: {
     flex: 1,
     height: 6,
-    backgroundColor: 'rgba(255,255,255,0.3)',
+    backgroundColor: 'rgba(0,0,0,0.08)',
     borderRadius: 3,
     overflow: 'hidden',
   },
-  progressFill: { height: 6, backgroundColor: '#FFFFFF', borderRadius: 3 },
-  progressPercent: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-    minWidth: 36,
-    textAlign: 'right',
-  },
-  progressLabel: { fontSize: 11, color: 'rgba(255,255,255,0.75)' },
+
+  progressFill: { height: 6, borderRadius: 3 },
+
+  progressLabel: { fontSize: 11, color: '#6B7280' },
+
   sectionTitle: {
     fontSize: 16,
     fontWeight: '700',
@@ -1115,7 +1398,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginBottom: 10,
   },
-  topicWrapper: { marginHorizontal: 16, marginBottom: 10 },
+
+  topicWrapper: { marginHorizontal: 16, marginBottom: 8 },
+
   topicCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
@@ -1129,15 +1414,20 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: 'transparent',
   },
-  topicCardCompleted: { borderColor: '#A5D6A7', backgroundColor: '#FAFFFE' },
+
+  topicCardCompleted: { borderColor: '#A5D6A7' },
+
   topicCardInProgress: { borderWidth: 1.5 },
+
   topicCardProject: { borderColor: '#FFC107', borderWidth: 1.5 },
+
   topicCardLeft: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
   },
+
   topicNumber: {
     width: 32,
     height: 32,
@@ -1146,8 +1436,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 2,
   },
+
   topicNumberText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
+
   topicInfo: { flex: 1 },
+
   topicTitle: {
     fontSize: 14,
     fontWeight: '600',
@@ -1155,46 +1448,59 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: 3,
   },
+
   topicSubtitle: {
     fontSize: 11,
     color: '#6B7280',
     lineHeight: 16,
     marginBottom: 6,
   },
+
   topicMeta: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     flexWrap: 'wrap',
   },
+
   topicMetaText: { fontSize: 11, color: '#9CA3AF' },
+
   badgeCompleted: {
     backgroundColor: '#E8F5E9',
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 20,
   },
+
   badgeCompletedText: { fontSize: 10, fontWeight: '600', color: '#388E3C' },
+
   badgeInProgress: {
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 20,
   },
+
   badgeInProgressText: { fontSize: 10, fontWeight: '600' },
+
   expandArrow: {
     fontSize: 22,
     color: '#9CA3AF',
     transform: [{ rotate: '0deg' }],
   },
+
   expandArrowOpen: { transform: [{ rotate: '90deg' }] },
+
   lessonsContainer: {
     borderRadius: 14,
     padding: 14,
     marginTop: 4,
     borderWidth: 1,
   },
+
   lessonRow: { flexDirection: 'row' },
+
   lessonTimeline: { alignItems: 'center', width: 30 },
+
   lessonDot: {
     width: 22,
     height: 22,
@@ -1204,13 +1510,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+
   lessonDotCheck: { color: '#FFFFFF', fontSize: 11, fontWeight: 'bold' },
+
   lessonDotInner: {
     width: 8,
     height: 8,
     borderRadius: 4,
     backgroundColor: '#FFFFFF',
   },
+
   lessonLine: {
     width: 2,
     flex: 1,
@@ -1218,6 +1527,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#E5E7EB',
     marginVertical: 3,
   },
+
   lessonCard: {
     flex: 1,
     backgroundColor: '#FFFFFF',
@@ -1228,36 +1538,50 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#F3F4F6',
   },
+
   lessonCardCompleted: { backgroundColor: '#F0FFF4', borderColor: '#C6F6D5' },
+
   lessonCardLocked: {
     backgroundColor: 'rgba(0,0,0,0.03)',
     borderColor: '#E5E7EB',
   },
+
   lessonCardActive: { backgroundColor: '#FFFFFF', borderWidth: 1.5 },
+
   lessonCardInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+
   lessonCardContent: { flex: 1 },
+
   lessonLabel: {
     fontSize: 10,
     color: '#9CA3AF',
     fontWeight: '600',
     marginBottom: 3,
   },
+
   lessonTitle: { fontSize: 13, fontWeight: '600', color: '#0F141E' },
+
   lessonCompletedText: { fontSize: 10, color: '#388E3C', marginTop: 3 },
+
   lockIcon: { width: 18, height: 18, marginLeft: 8, opacity: 0.4 },
+
   goToTopicBtn: {
     marginTop: 6,
     paddingVertical: 10,
     borderRadius: 12,
     alignItems: 'center',
   },
+
   goToTopicBtnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+
   goToTopicLockIcon: { width: 16, height: 16, tintColor: '#FFFFFF' },
+
   goToTopicBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',
@@ -1265,6 +1589,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 24,
   },
+
   modalBox: {
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
@@ -1276,6 +1601,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15,
     shadowRadius: 10,
   },
+
   modalIconWrap: {
     width: 72,
     height: 72,
@@ -1285,7 +1611,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 16,
   },
+
   modalLockIcon: { width: 36, height: 36 },
+
   modalTitle: {
     fontSize: 20,
     fontWeight: 'bold',
@@ -1293,6 +1621,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     textAlign: 'center',
   },
+
   modalSubtitle: {
     fontSize: 14,
     color: '#6B7280',
@@ -1300,7 +1629,9 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: 24,
   },
+
   modalButtons: { flexDirection: 'row', gap: 12, width: '100%' },
+
   modalBtnCancel: {
     flex: 1,
     paddingVertical: 14,
@@ -1310,7 +1641,9 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: '#6970DF',
   },
+
   modalBtnCancelText: { color: '#6970DF', fontSize: 15, fontWeight: '600' },
+
   modalBtnPrimary: {
     flex: 1,
     paddingVertical: 14,
@@ -1318,5 +1651,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#6970DF',
   },
+
   modalBtnPrimaryText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+
+  // ── GAME BUTTON ──
+  gameBtn: {
+    marginHorizontal: 16,
+    marginBottom: 14,
+    borderRadius: 16,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1.5,
+  },
+
+  gameBtnIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+
+  gameBtnTextWrap: { flex: 1 },
+
+  gameBtnTitle: { fontSize: 15, fontWeight: '700', marginBottom: 2 },
+
+  gameBtnSub: { fontSize: 12, color: '#6B7280' },
+
+  gameBtnArrow: { fontSize: 18, flexShrink: 0 },
 });
